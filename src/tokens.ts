@@ -60,15 +60,24 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
   return out
 }
 
-export const RADIUS_STEPS = 6
+export const MAX_STEPS = 20
+
+/** Destinos de la calculadora: cada uno es una colección de Figma con variables "1"…"N". */
+export const SCALE_TARGETS = {
+  Radius: { base: 3, ratio: 1.4, steps: 6 }, // reproduce la escala de Radix: 3 4 6 8 12 16
+  Space: { base: 4, ratio: 1.4, steps: 10 },
+} as const
+export type ScaleTarget = keyof typeof SCALE_TARGETS
 
 /**
  * Escala geométrica: valor(n) = redondear(base × escala^(n−1)), n = 1…pasos.
- * Siempre enteros (sin decimales). Con base 3 y escala 1.4 reproduce la de Radix: 3 4 6 8 12 16.
+ * Siempre enteros (sin decimales).
  */
-export function calcScale(input: { base: number; ratio: number; steps?: number }): number[] {
-  const { base, ratio, steps = RADIUS_STEPS } = input
+export function calcScale(input: { base: number; ratio: number; steps: number }): number[] {
+  const { base, ratio, steps } = input
   if (!Number.isFinite(base) || base <= 0) throw new Error('La base debe ser un número mayor que 0')
   if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('La escala debe ser un número mayor que 0')
+  if (!Number.isInteger(steps) || steps < 1 || steps > MAX_STEPS)
+    throw new Error(`Los pasos deben ser un entero entre 1 y ${MAX_STEPS}`)
   return Array.from({ length: steps }, (_, i) => Math.round(base * ratio ** i))
 }

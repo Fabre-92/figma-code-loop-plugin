@@ -1,7 +1,7 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
-import { calcScale, flattenTokens, type TokenTree } from './tokens'
+import { calcScale, flattenTokens, SCALE_TARGETS, type ScaleTarget, type TokenTree } from './tokens'
 
-figma.showUI(__html__, { width: 340, height: 440 })
+figma.showUI(__html__, { width: 340, height: 500 })
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
@@ -46,17 +46,27 @@ async function importTokens(tree: TokenTree) {
   return { created, updated, collections: [...new Set(flat.map((t) => t.collection))] }
 }
 
-/** Escribe la escala calculada en Radius/1…6. */
-async function applyRadiusScale(base: number, ratio: number) {
-  const values = calcScale({ base, ratio })
-  for (let i = 0; i < values.length; i++) await upsertFloat('Radius', String(i + 1), values[i])
-  return values
+/** Escribe la escala calculada en <destino>/1…N. No borra variables sobrantes: avisa de ellas. */
+async function applyScale(target: ScaleTarget, base: number, ratio: number, steps: number) {
+  if (!(target in SCALE_TARGETS)) throw new Error(`Destino desconocido: ${target}`)
+  const values = calcScale({ base, ratio, steps })
+  for (let i = 0; i < values.length; i++) await upsertFloat(target, String(i + 1), values[i])
+
+  // Variables numeradas que ya existían por encima de `steps` (pueden estar en uso: no se tocan).
+  const collections = await figma.variables.getLocalVariableCollectionsAsync()
+  const col = collections.find((c) => c.name === target)
+  const all = await figma.variables.getLocalVariablesAsync('FLOAT')
+  const leftover = all
+    .filter((v) => col && v.variableCollectionId === col.id && /^\d+$/.test(v.name) && Number(v.name) > steps)
+    .map((v) => v.name)
+  return { target, values, leftover }
 }
 
 type UiMessage =
   | { type: 'import-tokens'; tokens: TokenTree }
-  | { type: 'calc-scale'; base: number; ratio: number }
-  | { type: 'apply-radius-scale'; base: number; ratio: number }
+  | { type: 'get-defaults' }
+  | { type: 'calc-scale'; base: number; ratio: number; steps: number }
+  | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number }
 
 figma.ui.onmessage = async (msg: UiMessage) => {
   try {
@@ -64,6 +74,8 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       const result = await importTokens(msg.tokens)
       figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
       figma.ui.postMessage({ type: 'import-result', ...result })
+    } else if (msg.type === 'get-defaults') {
+      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS })
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {
@@ -71,10 +83,10 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       } catch (e) {
         figma.ui.postMessage({ type: 'scale-preview', error: e instanceof Error ? e.message : String(e) })
       }
-    } else if (msg.type === 'apply-radius-scale') {
-      const values = await applyRadiusScale(msg.base, msg.ratio)
-      figma.notify(`Escala de radius aplicada: ${values.join(', ')}`)
-      figma.ui.postMessage({ type: 'scale-applied', values })
+    } else if (msg.type === 'apply-scale') {
+      const r = await applyScale(msg.target, msg.base, msg.ratio, msg.steps)
+      figma.notify(`Escala de ${r.target} aplicada: ${r.values.join(', ')}`)
+      figma.ui.postMessage({ type: 'scale-applied', ...r })
     }
   } catch (e) {
     figma.ui.postMessage({ type: 'error', message: e instanceof Error ? e.message : String(e) })

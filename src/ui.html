@@ -4,7 +4,7 @@
   h3 { margin: 0 0 8px; } h4 { margin: 16px 0 6px; }
   button { padding: 6px 12px; }
   label { display: inline-flex; flex-direction: column; font-size: 11px; color: #555; margin-right: 8px; }
-  input { width: 80px; padding: 4px; font-size: 13px; }
+  input, select { width: 70px; padding: 4px; font-size: 13px; }
   pre { background: #f4f4f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; margin: 8px 0 0; }
   .err { color: #b42318; }
   hr { border: 0; border-top: 1px solid #e4e4e7; margin: 16px 0 0; }
@@ -16,18 +16,30 @@
 <pre id="out">(sin importar aún)</pre>
 
 <hr />
-<h4>2 · Escala de radius</h4>
-<label>Base <input id="base" type="number" min="0" step="any" value="3" /></label>
-<label>Escala <input id="ratio" type="number" min="0" step="any" value="1.4" /></label>
+<h4>2 · Calculadora de escala</h4>
+<label>Destino
+  <select id="target"><option>Radius</option><option>Space</option></select>
+</label>
+<label>Base <input id="base" type="number" min="0" step="any" /></label>
+<label>Escala <input id="ratio" type="number" min="0" step="any" /></label>
+<label>Pasos <input id="steps" type="number" min="1" max="20" step="1" /></label>
 <pre id="preview">…</pre>
-<button id="apply" style="margin-top: 8px">Aplicar a Radius/1…6</button>
+<button id="apply" style="margin-top: 8px">Aplicar</button>
 
 <script>
   const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
   const $ = (id) => document.getElementById(id)
   const show = (el, text, isErr) => { el.textContent = text; el.className = isErr ? 'err' : '' }
   const send = (msg) => parent.postMessage({ pluginMessage: msg }, '*')
-  const scaleInput = () => ({ base: parseFloat($('base').value), ratio: parseFloat($('ratio').value) })
+  // Los valores por defecto viven en tokens.ts (SCALE_TARGETS); se piden al arrancar.
+  let DEFAULTS = null
+  const scaleInput = () => ({ base: parseFloat($('base').value), ratio: parseFloat($('ratio').value), steps: parseInt($('steps').value, 10) })
+  const loadDefaults = () => {
+    if (!DEFAULTS) return
+    const d = DEFAULTS[$('target').value]
+    $('base').value = d.base; $('ratio').value = d.ratio; $('steps').value = d.steps
+    $('apply').textContent = `Aplicar a ${$('target').value}/1…${d.steps}`
+  }
 
   // --- Importar (red en la UI -> mensaje -> código principal) ---
   $('import').onclick = async () => {
@@ -42,19 +54,23 @@
 
   // --- Escala: la fórmula vive SOLO en el código principal; aquí solo se pide y se pinta ---
   const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
-  $('base').oninput = requestPreview
-  $('ratio').oninput = requestPreview
-  $('apply').onclick = () => send({ type: 'apply-radius-scale', ...scaleInput() })
+  for (const id of ['base', 'ratio', 'steps']) $(id).oninput = requestPreview
+  $('target').onchange = () => { loadDefaults(); requestPreview() }
+  $('apply').onclick = () => send({ type: 'apply-scale', target: $('target').value, ...scaleInput() })
 
   window.onmessage = (e) => {
     const msg = e.data.pluginMessage
     if (!msg) return
     if (msg.type === 'import-result')
       show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}`)
+    if (msg.type === 'defaults') { DEFAULTS = msg.targets; loadDefaults(); requestPreview() }
     if (msg.type === 'scale-preview')
       msg.error ? show($('preview'), msg.error, true) : show($('preview'), msg.values.join('  ·  '))
-    if (msg.type === 'scale-applied') show($('preview'), '✓ Aplicado: ' + msg.values.join('  ·  '))
+    if (msg.type === 'scale-applied') {
+      const extra = msg.leftover.length ? `\n⚠ Sin usar (no se borran): ${msg.target}/${msg.leftover.join(', ')}` : ''
+      show($('preview'), `✓ ${msg.target}: ` + msg.values.join('  ·  ') + extra)
+    }
     if (msg.type === 'error') show($('out'), 'Error: ' + msg.message, true)
   }
-  requestPreview()
+  send({ type: 'get-defaults' })
 </script>
