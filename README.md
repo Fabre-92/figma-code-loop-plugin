@@ -26,4 +26,4 @@ En Figma **desktop**: Plugins → Development → *Import plugin from manifest�
 
 > El `id` del manifest es un placeholder; Figma asigna el real al publicar. El puerto `localhost:3000` en `devAllowedDomains` es provisional hasta definir el servicio.
 
-Estado: esqueleto (solo ping UI ⇄ código principal).
+Estado: importa `tokens.json` del repo de origen como Figma Variables (colecciones Radius y Scaling). Siguiente: color, espacio y generador de componentes.

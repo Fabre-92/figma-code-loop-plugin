@@ -7,8 +7,8 @@
   "editorType": ["figma"],
   "documentAccess": "dynamic-page",
   "networkAccess": {
-    "allowedDomains": ["none"],
+    "allowedDomains": ["https://raw.githubusercontent.com"],
     "devAllowedDomains": ["http://localhost:3000"],
-    "reasoning": "Solo habla con el servicio local de desarrollo (lee el repo, abre PRs, llama a la IA)."
+    "reasoning": "Descarga tokens.json del repo publico de origen en GitHub (raw). El servicio local de desarrollo va por devAllowedDomains."
   }
 }

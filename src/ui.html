@@ -1,22 +1,35 @@
-<!-- UI — corre en un iframe: DOM y fetch sí, `figma.*` no. -->
+<!-- UI — iframe: DOM y fetch sí, `figma.*` no. Toda la red va aquí. -->
 <style>
   body { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 16px; }
   button { padding: 6px 12px; }
-  pre { background: #f4f4f5; padding: 8px; border-radius: 6px; }
+  pre { background: #f4f4f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; }
+  .err { color: #b42318; }
 </style>
 <h3>Figma Code Loop</h3>
-<button id="ping">Ping al código principal</button>
-<pre id="out">(sin respuesta aún)</pre>
+<button id="import">Importar tokens del repo</button>
+<pre id="out">(sin importar aún)</pre>
 <script>
-  // Camino 1: UI → principal.
-  document.getElementById('ping').onclick = () => {
-    parent.postMessage({ pluginMessage: { type: 'ping' } }, '*')
+  const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
+  const out = document.getElementById('out')
+  const show = (text, isErr) => { out.textContent = text; out.className = isErr ? 'err' : '' }
+
+  document.getElementById('import').onclick = async () => {
+    show('Descargando tokens.json…')
+    try {
+      // Red (UI) -> mensaje -> código principal (que toca el documento).
+      const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
+      if (!res.ok) throw new Error('GitHub respondió ' + res.status)
+      const tokens = await res.json()
+      parent.postMessage({ pluginMessage: { type: 'import-tokens', tokens } }, '*')
+      show('Importando en Figma…')
+    } catch (e) { show('Error: ' + e.message, true) }
   }
-  // Camino 4: la UI recibe (principal → UI).
+
   window.onmessage = (e) => {
     const msg = e.data.pluginMessage
-    if (msg && msg.type === 'pong') {
-      document.getElementById('out').textContent = JSON.stringify(msg, null, 2)
-    }
+    if (!msg) return
+    if (msg.type === 'import-result')
+      show(`✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}`)
+    if (msg.type === 'error') show('Error: ' + msg.message, true)
   }
 </script>
