@@ -57,6 +57,7 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
   }
   for (const [group, node] of Object.entries(tree)) {
     if (group === 'color') continue // los colores tienen modos: ver flattenColors
+    if (group === 'roles') continue // rol -> familia (texto, no numérico): lo lee el generador de componentes, no este aplanado
     if (isLeaf(node)) push(capitalize(group), group, node)
     else for (const [name, leaf] of Object.entries(node as Record<string, Leaf>)) push(capitalize(group), name, leaf)
   }
