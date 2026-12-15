@@ -3,7 +3,15 @@
 import type { ColorTarget, VariablesApi } from './color-import'
 import type { Role } from './tokens'
 
-export const STEPS = 12
+/**
+ * Pasos que expone cada rol: la escala sólida 1-12, la escala alfa a1-a12 (fondos translúcidos, p. ej. el
+ * de la variante soft = a3) y `contrast` (el color del texto sobre el paso 9, variante solid).
+ */
+export const ROLE_STEPS: readonly string[] = [
+  ...Array.from({ length: 12 }, (_, i) => String(i + 1)),
+  ...Array.from({ length: 12 }, (_, i) => `a${i + 1}`),
+  'contrast',
+]
 
 /** "Color" -> "Roles"; "Color Light" -> "Roles Light"; "Color Dark" -> "Roles Dark". */
 const rolesCollectionName = (colorCollection: string) => (colorCollection === 'Color' ? 'Roles' : colorCollection.replace(/^Color /, 'Roles '))
@@ -37,9 +45,12 @@ export async function importRoleTokens(api: VariablesApi, roles: readonly Role[]
     const existing = new Map(colorVars.filter((v) => v.variableCollectionId === id).map((v) => [v.name, v] as const))
 
     for (const role of roles) {
-      for (let step = 1; step <= STEPS; step++) {
+      for (const step of ROLE_STEPS) {
         const source = target.variables.get(`${role.family}/${step}`)
-        if (!source) throw new Error(`No existe ${role.family}/${step} en "${target.collection.name}" para el rol "${role.name}"`)
+        if (!source)
+          throw new Error(
+            `No existe ${role.family}/${step} en "${target.collection.name}" para el rol "${role.name}" (¿manifest antiguo sin alfa/contrast? regenera tokens.json)`,
+          )
         const varName = `${role.name}/${step}`
         let variable = existing.get(varName)
         if (variable) result.updated++

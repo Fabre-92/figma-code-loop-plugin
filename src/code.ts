@@ -1,7 +1,7 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { importRoleTokens } from './roles-import'
-import { calcScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, SCALE_TARGETS, selectFamilies, validateRoles, type Role, type ScaleTarget, type TokenTree } from './tokens'
+import { calcScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_TARGETS, selectFamilies, validateRoles, type Role, type ScaleTarget, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 460, height: 820 })
 
@@ -31,6 +31,13 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
   return isNew
 }
 
+/** `Radius/full` = 999: el radio de píldora. Fijo y propio del plugin (no sale de la escala ni del manifest). */
+const upsertRadiusFull = () =>
+  upsertFloat('Radius', 'full', RADIUS_FULL, {
+    editable: false,
+    description: `Radio completo (píldora): ${RADIUS_FULL}. Valor fijo, no depende de la escala.`,
+  })
+
 /** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
 async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role[]) {
   const flat = flattenTokens(tree)
@@ -45,7 +52,10 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
     if (isNew) created++
     else updated++
   }
-  const collections = [...new Set(flat.map((t) => t.collection))]
+  // Radius/full siempre existe junto a Radius/1…6 (si no estaba, cuenta como nuevo).
+  if (await upsertRadiusFull()) created++
+  else updated++
+  const collections = [...new Set([...flat.map((t) => t.collection), 'Radius'])]
 
   // Primitivas: las familias que usan los roles. Después, los roles como alias de esas primitivas.
   const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), familiesOf(roles)), colorTheme)
@@ -64,9 +74,10 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
 /** Escribe la escala calculada en <destino>/1…N. No borra variables sobrantes: avisa de ellas. */
 async function applyScale(target: ScaleTarget, base: number, ratio: number, steps: number, below: number) {
   if (!(target in SCALE_TARGETS)) throw new Error(`Destino desconocido: ${target}`)
-  const values = calcScale({ base, ratio, steps, below })
+  const values = calcScale({ base, ratio, steps, below, max: SCALE_TARGETS[target].max })
   const total = values.length
   for (let i = 0; i < values.length; i++) await upsertFloat(target, String(i + 1), values[i])
+  if (target === 'Radius') await upsertRadiusFull()
 
   // Variables numeradas que ya existían por encima del total (pueden estar en uso: no se tocan).
   const collections = await figma.variables.getLocalVariableCollectionsAsync()
@@ -81,7 +92,7 @@ async function applyScale(target: ScaleTarget, base: number, ratio: number, step
 type UiMessage =
   | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; roles: Role[] }
   | { type: 'get-defaults' }
-  | { type: 'calc-scale'; base: number; ratio: number; steps: number; below: number }
+  | { type: 'calc-scale'; target?: ScaleTarget; base: number; ratio: number; steps: number; below: number }
   | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number; below: number }
 
 figma.ui.onmessage = async (msg: UiMessage) => {
@@ -99,7 +110,8 @@ figma.ui.onmessage = async (msg: UiMessage) => {
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {
-        figma.ui.postMessage({ type: 'scale-preview', values: calcScale(msg) })
+        const max = msg.target && msg.target in SCALE_TARGETS ? SCALE_TARGETS[msg.target].max : undefined
+        figma.ui.postMessage({ type: 'scale-preview', values: calcScale({ ...msg, max }) })
       } catch (e) {
         figma.ui.postMessage({ type: 'scale-preview', error: e instanceof Error ? e.message : String(e) })
       }

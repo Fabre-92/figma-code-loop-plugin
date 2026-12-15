@@ -1,5 +1,5 @@
 // UI del plugin (iframe): DOM y red. No toca `figma.*`; habla con el código principal por mensajes.
-import { familyPalette, familiesOf, nearestFamily, normalizeHex, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
+import { familyPalette, familiesOf, nearestFamily, normalizeHex, RADIUS_FULL, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
 
 const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
 
@@ -11,7 +11,7 @@ const show = (el: HTMLElement, text: string, isErr = false) => {
 const send = (msg: object) => parent.postMessage({ pluginMessage: msg }, '*')
 
 // ------------------------------------------------------------------ estado
-interface ScaleDefaults { base: number; ratio: number; steps: number; below: number }
+interface ScaleDefaults { base: number; ratio: number; steps: number; below: number; max: number }
 let scaleDefaults: Record<string, ScaleDefaults> | null = null
 let defaultRoles: readonly RoleDefault[] | null = null
 let manifest: TokenTree | null = null
@@ -188,9 +188,12 @@ function loadScaleDefaults() {
   $<HTMLInputElement>('ratio').value = String(d.ratio)
   $<HTMLInputElement>('steps').value = String(d.steps)
   $<HTMLInputElement>('below').value = String(d.below)
+  // el máximo de cada destino lo dicta el código principal (Radius: 6)
+  $<HTMLInputElement>('steps').max = String(d.max)
+  $<HTMLInputElement>('below').max = String(d.max - 1)
   $('apply').textContent = `Aplicar a ${target()}`
 }
-const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
+const requestPreview = () => send({ type: 'calc-scale', target: target(), ...scaleInput() })
 
 for (const id of ['base', 'ratio', 'steps', 'below']) $(id).oninput = requestPreview
 $('target').onchange = () => { loadScaleDefaults(); requestPreview() }
@@ -225,13 +228,15 @@ window.onmessage = (e: MessageEvent) => {
       else {
         const baseAt = parseInt(num('below'), 10) // posición de la base (0-indexado)
         const line = msg.values!.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join('  ·  ')
-        show($('preview'), `${line}\n(${msg.values!.length} tokens, base entre [ ])`)
+        const full = target() === 'Radius' ? `  +  full = ${RADIUS_FULL}` : ''
+        show($('preview'), `${line}${full}\n(${msg.values!.length} tokens, base entre [ ])`)
         $('apply').textContent = `Aplicar a ${target()}/1…${msg.values!.length}`
       }
       break
     case 'scale-applied': {
       const extra = msg.leftover!.length ? `\n⚠ Sin usar (no se borran): ${msg.target}/${msg.leftover!.join(', ')}` : ''
-      show($('preview'), `✓ ${msg.target}: ${msg.values!.join('  ·  ')}${extra}`)
+      const full = msg.target === 'Radius' ? `  +  full = ${RADIUS_FULL}` : ''
+      show($('preview'), `✓ ${msg.target}: ${msg.values!.join('  ·  ')}${full}${extra}`)
       break
     }
     case 'error':

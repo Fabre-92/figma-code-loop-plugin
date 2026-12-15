@@ -66,12 +66,16 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
 
 export const MAX_STEPS = 20
 
+/** Radio "completo" (píldora). Valor fijo, NO sale de la escala: una esquina de 999 px nunca se queda corta. */
+export const RADIUS_FULL = 999
+
 /** Destinos de la calculadora: cada uno es una colección de Figma con variables "1"…"N". */
 export const SCALE_TARGETS = {
   // reproduce la escala de Radix: 3 4 6 8 12 16
-  Radius: { base: 3, ratio: 1.4, steps: 6, below: 0 },
+  // máximo 6 tokens numerados (+ `full`, fijo)
+  Radius: { base: 3, ratio: 1.4, steps: 6, below: 0, max: 6 },
   // 2 pasos por debajo de la base + base + 7 por encima = 10 tokens: 2 3 4 6 8 11 15 22 30 42
-  Space: { base: 4, ratio: 1.4, steps: 8, below: 2 },
+  Space: { base: 4, ratio: 1.4, steps: 8, below: 2, max: MAX_STEPS },
 } as const
 export type ScaleTarget = keyof typeof SCALE_TARGETS
 
@@ -81,13 +85,14 @@ export type ScaleTarget = keyof typeof SCALE_TARGETS
  *  - `below` añade pasos por debajo de la base (los de menor valor van primero).
  * La base queda en la posición `below + 1`. Siempre enteros; un paso que redondee a 0 es un error.
  */
-export function calcScale(input: { base: number; ratio: number; steps: number; below?: number }): number[] {
+export function calcScale(input: { base: number; ratio: number; steps: number; below?: number; max?: number }): number[] {
   const { base, ratio, steps, below = 0 } = input
+  const limit = Math.min(input.max ?? MAX_STEPS, MAX_STEPS)
   if (!Number.isFinite(base) || base <= 0) throw new Error('La base debe ser un número mayor que 0')
   if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('La escala debe ser un número mayor que 0')
   if (!Number.isInteger(steps) || steps < 1) throw new Error('Los pasos deben ser un entero de al menos 1')
   if (!Number.isInteger(below) || below < 0) throw new Error('Los pasos por debajo deben ser un entero de 0 o más')
-  if (below + steps > MAX_STEPS) throw new Error(`En total (por debajo + pasos) máximo ${MAX_STEPS}; ahora son ${below + steps}`)
+  if (below + steps > limit) throw new Error(`En total (por debajo + pasos) máximo ${limit}; ahora son ${below + steps}`)
   const values = Array.from({ length: below + steps }, (_, k) => Math.round(base * ratio ** (k - below)))
   const zero = values.indexOf(0)
   if (zero !== -1) throw new Error(`El paso ${zero + 1} sale 0: reduce los pasos por debajo o sube la base`)
