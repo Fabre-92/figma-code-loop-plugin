@@ -59,3 +59,16 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
   }
   return out
 }
+
+export const RADIUS_STEPS = 6
+
+/**
+ * Escala geométrica: valor(n) = redondear(base × escala^(n−1)), n = 1…pasos.
+ * Siempre enteros (sin decimales). Con base 3 y escala 1.4 reproduce la de Radix: 3 4 6 8 12 16.
+ */
+export function calcScale(input: { base: number; ratio: number; steps?: number }): number[] {
+  const { base, ratio, steps = RADIUS_STEPS } = input
+  if (!Number.isFinite(base) || base <= 0) throw new Error('La base debe ser un número mayor que 0')
+  if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('La escala debe ser un número mayor que 0')
+  return Array.from({ length: steps }, (_, i) => Math.round(base * ratio ** i))
+}

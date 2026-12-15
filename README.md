@@ -26,4 +26,4 @@ En Figma **desktop**: Plugins → Development → *Import plugin from manifest�
 
 > El `id` del manifest es un placeholder; Figma asigna el real al publicar. El puerto `localhost:3000` en `devAllowedDomains` es provisional hasta definir el servicio.
 
-Estado: importa `tokens.json` del repo de origen como Figma Variables (colecciones Radius y Scaling). Siguiente: color, espacio y generador de componentes.
+Estado: importa `tokens.json` del repo como Figma Variables y calcula la escala de radius (base × escala^(n-1), siempre enteros). Siguiente: color (neutros y tonos intercambiables) y sync inverso.
