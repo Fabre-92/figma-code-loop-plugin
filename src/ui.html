@@ -7,11 +7,21 @@
   input, select { width: 70px; padding: 4px; font-size: 13px; }
   pre { background: #f4f4f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; margin: 8px 0 0; }
   .err { color: #b42318; }
+  fieldset { border: 1px solid #e4e4e7; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px 6px; }
+  legend { font-size: 11px; color: #555; }
+  label.opt { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: #111; margin: 2px 0; }
+  label.opt input { width: auto; }
   hr { border: 0; border-top: 1px solid #e4e4e7; margin: 16px 0 0; }
 </style>
 <h3>Figma Code Loop</h3>
 
 <h4>1 · Importar tokens del repo</h4>
+<fieldset>
+  <legend>Color</legend>
+  <label class="opt"><input type="radio" name="theme" value="both" checked /> Light y Dark (modos)</label>
+  <label class="opt"><input type="radio" name="theme" value="light" /> Solo Light</label>
+  <label class="opt"><input type="radio" name="theme" value="dark" /> Solo Dark</label>
+</fieldset>
 <button id="import">Importar tokens del repo</button>
 <pre id="out">(sin importar aún)</pre>
 
@@ -48,7 +58,7 @@
     try {
       const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
       if (!res.ok) throw new Error('GitHub respondió ' + res.status)
-      send({ type: 'import-tokens', tokens: await res.json() })
+      send({ type: 'import-tokens', tokens: await res.json(), colorTheme: document.querySelector('input[name=theme]:checked').value })
       show($('out'), 'Importando en Figma…')
     } catch (e) { show($('out'), 'Error: ' + e.message, true) }
   }

@@ -1,8 +1,8 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
-import { importColorTokens } from './color-import'
+import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { calcScale, flattenColors, flattenTokens, SCALE_TARGETS, type ScaleTarget, type TokenTree } from './tokens'
 
-figma.showUI(__html__, { width: 340, height: 520 })
+figma.showUI(__html__, { width: 340, height: 580 })
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
@@ -31,7 +31,7 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
 }
 
 /** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
-async function importTokens(tree: TokenTree) {
+async function importTokens(tree: TokenTree, colorTheme: ColorTheme) {
   const flat = flattenTokens(tree)
   let created = 0
   let updated = 0
@@ -46,7 +46,7 @@ async function importTokens(tree: TokenTree) {
   }
   const collections = [...new Set(flat.map((t) => t.collection))]
 
-  const color = await importColorTokens(figma.variables, flattenColors(tree))
+  const color = await importColorTokens(figma.variables, flattenColors(tree), colorTheme)
   return {
     created: created + color.created,
     updated: updated + color.updated,
@@ -73,7 +73,7 @@ async function applyScale(target: ScaleTarget, base: number, ratio: number, step
 }
 
 type UiMessage =
-  | { type: 'import-tokens'; tokens: TokenTree }
+  | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme }
   | { type: 'get-defaults' }
   | { type: 'calc-scale'; base: number; ratio: number; steps: number; below: number }
   | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number; below: number }
@@ -81,7 +81,8 @@ type UiMessage =
 figma.ui.onmessage = async (msg: UiMessage) => {
   try {
     if (msg.type === 'import-tokens') {
-      const result = await importTokens(msg.tokens)
+      if (!COLOR_THEMES.includes(msg.colorTheme)) throw new Error(`Tema de color desconocido: ${msg.colorTheme}`)
+      const result = await importTokens(msg.tokens, msg.colorTheme)
       figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {

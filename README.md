@@ -26,4 +26,4 @@ En Figma **desktop**: Plugins → Development → *Import plugin from manifest�
 
 > El `id` del manifest es un placeholder; Figma asigna el real al publicar. El puerto `localhost:3000` en `devAllowedDomains` es provisional hasta definir el servicio.
 
-Estado: importa `tokens.json` del repo como Figma Variables (Radius, Scaling y Color; Light/Dark como modos de una colección, o en dos colecciones `Color Light` y `Color Dark` si el plan de Figma solo permite 1 modo) y calcula escalas de Radius y Space (base × escala^i, con pasos por debajo y por encima de la base, hasta 20, siempre enteros). Siguiente: color (neutros y tonos intercambiables) y sync inverso.
+Estado: importa `tokens.json` del repo como Figma Variables (Radius, Scaling y Color). Para el color se elige: Light y Dark como modos de una colección `Color` (o en `Color Light` + `Color Dark` si el plan de Figma solo permite 1 modo), solo Light, o solo Dark y calcula escalas de Radius y Space (base × escala^i, con pasos por debajo y por encima de la base, hasta 20, siempre enteros). Siguiente: color (neutros y tonos intercambiables) y sync inverso.
