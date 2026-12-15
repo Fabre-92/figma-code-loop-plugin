@@ -1,4 +1,4 @@
-<!-- UI — iframe: DOM y fetch sí, `figma.*` no. Toda la red va aquí. -->
+<!-- UI — iframe: DOM y fetch sí, `figma.*` no. Toda la red va aquí. El JS está en src/ui.ts. -->
 <style>
   body { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 16px; }
   h3 { margin: 0 0 8px; } h4 { margin: 16px 0 6px; }
@@ -14,9 +14,16 @@
   .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
   .bar button { padding: 2px 8px; font-size: 11px; }
   #fam-count { margin-left: auto; font-size: 11px; color: #555; }
-  .grouplabel { font-size: 11px; color: #555; margin: 6px 0 2px; }
-  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; max-height: 112px; overflow-y: auto; }
-  .grid label.opt { font-size: 12px; margin: 1px 0; }
+  #rows { max-height: 210px; overflow-y: auto; }
+  .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .row input[type=color] { width: 32px; height: 26px; padding: 0; border: 1px solid #ccc; background: none; }
+  .row input.hex { width: 68px; font-family: ui-monospace, monospace; font-size: 12px; }
+  .row input.hex.bad { outline: 1px solid #b42318; }
+  .row select { width: 104px; font-size: 12px; }
+  .swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, .2); flex: none; }
+  .note { font-size: 11px; color: #555; flex: 1; white-space: nowrap; }
+  .row.dup .note { color: #b42318; }
+  .del { padding: 0 6px; font-size: 12px; }
   hr { border: 0; border-top: 1px solid #e4e4e7; margin: 16px 0 0; }
 </style>
 <h3>Figma Code Loop</h3>
@@ -32,14 +39,10 @@
   <legend>Tonos de color</legend>
   <div class="bar">
     <button type="button" id="fam-default">Por defecto</button>
-    <button type="button" id="fam-all">Todos</button>
-    <button type="button" id="fam-none">Ninguno</button>
+    <button type="button" id="fam-add">+ Añadir tono</button>
     <span id="fam-count"></span>
   </div>
-  <div class="grouplabel">Neutros</div>
-  <div class="grid" id="fam-neutral">Cargando…</div>
-  <div class="grouplabel">Tonos</div>
-  <div class="grid" id="fam-hue"></div>
+  <div id="rows">Cargando…</div>
 </fieldset>
 <button id="import">Importar tokens del repo</button>
 <pre id="out">(sin importar aún)</pre>
@@ -56,85 +59,4 @@
 <pre id="preview">…</pre>
 <button id="apply" style="margin-top: 8px">Aplicar</button>
 
-<script>
-  const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
-  const $ = (id) => document.getElementById(id)
-  const show = (el, text, isErr) => { el.textContent = text; el.className = isErr ? 'err' : '' }
-  const send = (msg) => parent.postMessage({ pluginMessage: msg }, '*')
-  // Los valores por defecto viven en tokens.ts (SCALE_TARGETS); se piden al arrancar.
-  let DEFAULTS = null
-  const scaleInput = () => ({ base: parseFloat($('base').value), ratio: parseFloat($('ratio').value), steps: parseInt($('steps').value, 10), below: parseInt($('below').value, 10) })
-  const loadDefaults = () => {
-    if (!DEFAULTS) return
-    const d = DEFAULTS[$('target').value]
-    $('base').value = d.base; $('ratio').value = d.ratio; $('steps').value = d.steps; $('below').value = d.below
-    $('apply').textContent = `Aplicar a ${$('target').value}`
-  }
-
-  // --- Tonos de color: la lista sale del propio manifest; los valores por defecto, del código principal ---
-  let DEFAULT_FAMILIES = null
-  let manifest = null
-  const fetchManifest = async () => {
-    const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
-    if (!res.ok) throw new Error('GitHub respondió ' + res.status)
-    return res.json()
-  }
-  const famBoxes = () => [...document.querySelectorAll('#fam-neutral input, #fam-hue input')]
-  const selectedFamilies = () => famBoxes().filter((b) => b.checked).map((b) => b.value)
-  const updateCount = () => { $('fam-count').textContent = `${selectedFamilies().length} de ${famBoxes().length}` }
-  const setFamilies = (pred) => { famBoxes().forEach((b) => (b.checked = pred(b.value))); updateCount() }
-
-  function renderFamilies() {
-    if (!manifest || !DEFAULT_FAMILIES) return // hace falta tener las dos cosas
-    const color = manifest.color || {}
-    const isNeutral = (f) => color[f]['1'] && color[f]['1'].$extensions && color[f]['1'].$extensions.codeloop.neutral === true
-    const box = (f) => `<label class="opt"><input type="checkbox" value="${f}" ${DEFAULT_FAMILIES.includes(f) ? 'checked' : ''} /> ${f}</label>`
-    const names = Object.keys(color)
-    $('fam-neutral').innerHTML = names.filter(isNeutral).map(box).join('')
-    $('fam-hue').innerHTML = names.filter((f) => !isNeutral(f)).map(box).join('')
-    famBoxes().forEach((b) => (b.onchange = updateCount))
-    updateCount()
-  }
-  $('fam-default').onclick = () => setFamilies((f) => DEFAULT_FAMILIES && DEFAULT_FAMILIES.includes(f))
-  $('fam-all').onclick = () => setFamilies(() => true)
-  $('fam-none').onclick = () => setFamilies(() => false)
-  fetchManifest().then((m) => { manifest = m; renderFamilies() }).catch((e) => { $('fam-neutral').textContent = 'No se pudo cargar la lista: ' + e.message })
-
-  // --- Importar (red en la UI -> mensaje -> código principal) ---
-  $('import').onclick = async () => {
-    show($('out'), 'Descargando tokens.json…')
-    try {
-      const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
-      if (!res.ok) throw new Error('GitHub respondió ' + res.status)
-      send({ type: 'import-tokens', tokens: await res.json(), colorTheme: document.querySelector('input[name=theme]:checked').value, families: selectedFamilies() })
-      show($('out'), 'Importando en Figma…')
-    } catch (e) { show($('out'), 'Error: ' + e.message, true) }
-  }
-
-  // --- Escala: la fórmula vive SOLO en el código principal; aquí solo se pide y se pinta ---
-  const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
-  for (const id of ['base', 'ratio', 'steps', 'below']) $(id).oninput = requestPreview
-  $('target').onchange = () => { loadDefaults(); requestPreview() }
-  $('apply').onclick = () => send({ type: 'apply-scale', target: $('target').value, ...scaleInput() })
-
-  window.onmessage = (e) => {
-    const msg = e.data.pluginMessage
-    if (!msg) return
-    if (msg.type === 'import-result')
-      show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}` + (msg.notes.length ? '\n\nℹ ' + msg.notes.join('\nℹ ') : ''))
-    if (msg.type === 'defaults') { DEFAULTS = msg.targets; DEFAULT_FAMILIES = msg.families; loadDefaults(); requestPreview(); renderFamilies() }
-    if (msg.type === 'scale-preview')
-      if (msg.error) show($('preview'), msg.error, true)
-      else {
-        const base = parseInt($('below').value, 10) // posición de la base = below (0-indexado)
-        show($('preview'), msg.values.map((v, i) => (i === base ? `[${v}]` : v)).join('  ·  ') + `\n(${msg.values.length} tokens, base entre [ ])`)
-        $('apply').textContent = `Aplicar a ${$('target').value}/1…${msg.values.length}`
-      }
-    if (msg.type === 'scale-applied') {
-      const extra = msg.leftover.length ? `\n⚠ Sin usar (no se borran): ${msg.target}/${msg.leftover.join(', ')}` : ''
-      show($('preview'), `✓ ${msg.target}: ` + msg.values.join('  ·  ') + extra)
-    }
-    if (msg.type === 'error') show($('out'), 'Error: ' + msg.message, true)
-  }
-  send({ type: 'get-defaults' })
-</script>
+<!-- UI_SCRIPT -->

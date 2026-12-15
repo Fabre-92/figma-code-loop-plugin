@@ -152,3 +152,53 @@ export function selectFamilies(colors: FlatColor[], families: readonly string[])
   const wanted = new Set(families)
   return colors.filter((c) => wanted.has(c.family))
 }
+
+// ------------------------------------------------- familia más cercana a un hex
+
+/** "#abc", "abc", "#AABBCC" o "aabbcc" -> "#aabbcc"; cualquier otra cosa -> null. */
+export function normalizeHex(raw: string): string | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw.trim())
+  if (!m) return null
+  const h = m[1].length === 3 ? m[1].split('').map((c) => c + c).join('') : m[1]
+  return '#' + h.toLowerCase()
+}
+
+/** hex -> CIELAB (D65). Se compara en Lab porque la distancia se parece a la diferencia percibida. */
+function hexToLab(hex: string): [number, number, number] {
+  const { r, g, b } = hexToRgba(hex)
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const [R, G, B] = [lin(r), lin(g), lin(b)]
+  const x = (0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047
+  const y = 0.2126 * R + 0.7152 * G + 0.0722 * B
+  const z = (0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883
+  const f = (v: number) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116)
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))]
+}
+
+export interface FamilyInfo { hex: string; neutral: boolean }
+
+/** Color "representativo" de cada familia: su paso 9 en light (el color sólido de marca de Radix). */
+export function familyPalette(tree: TokenTree): Record<string, FamilyInfo> {
+  const group = (tree.color ?? {}) as Record<string, Record<string, Leaf>>
+  const out: Record<string, FamilyInfo> = {}
+  for (const [family, steps] of Object.entries(group)) {
+    const meta = steps['9']?.$extensions?.codeloop
+    if (meta?.modes?.light) out[family] = { hex: meta.modes.light, neutral: meta.neutral === true }
+  }
+  return out
+}
+
+export interface FamilyMatch { family: string; distance: number }
+
+/** Familia cuyo paso 9 está más cerca del hex. distance 0 = exacta; ~30 o más = muy aproximada. */
+export function nearestFamily(hex: string, palette: Record<string, FamilyInfo>): FamilyMatch {
+  const target = hexToLab(hex)
+  let best: FamilyMatch | null = null
+  for (const [family, info] of Object.entries(palette)) {
+    const l = hexToLab(info.hex)
+    const distance = Math.hypot(target[0] - l[0], target[1] - l[1], target[2] - l[2])
+    if (!best || distance < best.distance) best = { family, distance }
+  }
+  if (!best) throw new Error('No hay familias de color en el manifest')
+  return best
+}
