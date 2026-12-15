@@ -64,20 +64,28 @@ export const MAX_STEPS = 20
 
 /** Destinos de la calculadora: cada uno es una colección de Figma con variables "1"…"N". */
 export const SCALE_TARGETS = {
-  Radius: { base: 3, ratio: 1.4, steps: 6 }, // reproduce la escala de Radix: 3 4 6 8 12 16
-  Space: { base: 4, ratio: 1.4, steps: 10 },
+  // reproduce la escala de Radix: 3 4 6 8 12 16
+  Radius: { base: 3, ratio: 1.4, steps: 6, below: 0 },
+  // 2 pasos por debajo de la base + base + 7 por encima = 10 tokens: 2 3 4 6 8 11 15 22 30 42
+  Space: { base: 4, ratio: 1.4, steps: 8, below: 2 },
 } as const
 export type ScaleTarget = keyof typeof SCALE_TARGETS
 
 /**
- * Escala geométrica: valor(n) = redondear(base × escala^(n−1)), n = 1…pasos.
- * Siempre enteros (sin decimales).
+ * Escala geométrica: valor(i) = redondear(base × escala^i), con i = −below … steps−1.
+ *  - `steps` cuenta la base y los pasos por encima (steps ≥ 1).
+ *  - `below` añade pasos por debajo de la base (los de menor valor van primero).
+ * La base queda en la posición `below + 1`. Siempre enteros; un paso que redondee a 0 es un error.
  */
-export function calcScale(input: { base: number; ratio: number; steps: number }): number[] {
-  const { base, ratio, steps } = input
+export function calcScale(input: { base: number; ratio: number; steps: number; below?: number }): number[] {
+  const { base, ratio, steps, below = 0 } = input
   if (!Number.isFinite(base) || base <= 0) throw new Error('La base debe ser un número mayor que 0')
   if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('La escala debe ser un número mayor que 0')
-  if (!Number.isInteger(steps) || steps < 1 || steps > MAX_STEPS)
-    throw new Error(`Los pasos deben ser un entero entre 1 y ${MAX_STEPS}`)
-  return Array.from({ length: steps }, (_, i) => Math.round(base * ratio ** i))
+  if (!Number.isInteger(steps) || steps < 1) throw new Error('Los pasos deben ser un entero de al menos 1')
+  if (!Number.isInteger(below) || below < 0) throw new Error('Los pasos por debajo deben ser un entero de 0 o más')
+  if (below + steps > MAX_STEPS) throw new Error(`En total (por debajo + pasos) máximo ${MAX_STEPS}; ahora son ${below + steps}`)
+  const values = Array.from({ length: below + steps }, (_, k) => Math.round(base * ratio ** (k - below)))
+  const zero = values.indexOf(0)
+  if (zero !== -1) throw new Error(`El paso ${zero + 1} sale 0: reduce los pasos por debajo o sube la base`)
+  return values
 }

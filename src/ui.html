@@ -23,6 +23,7 @@
 <label>Base <input id="base" type="number" min="0" step="any" /></label>
 <label>Escala <input id="ratio" type="number" min="0" step="any" /></label>
 <label>Pasos <input id="steps" type="number" min="1" max="20" step="1" /></label>
+<label>Por debajo <input id="below" type="number" min="0" max="19" step="1" /></label>
 <pre id="preview">…</pre>
 <button id="apply" style="margin-top: 8px">Aplicar</button>
 
@@ -33,12 +34,12 @@
   const send = (msg) => parent.postMessage({ pluginMessage: msg }, '*')
   // Los valores por defecto viven en tokens.ts (SCALE_TARGETS); se piden al arrancar.
   let DEFAULTS = null
-  const scaleInput = () => ({ base: parseFloat($('base').value), ratio: parseFloat($('ratio').value), steps: parseInt($('steps').value, 10) })
+  const scaleInput = () => ({ base: parseFloat($('base').value), ratio: parseFloat($('ratio').value), steps: parseInt($('steps').value, 10), below: parseInt($('below').value, 10) })
   const loadDefaults = () => {
     if (!DEFAULTS) return
     const d = DEFAULTS[$('target').value]
-    $('base').value = d.base; $('ratio').value = d.ratio; $('steps').value = d.steps
-    $('apply').textContent = `Aplicar a ${$('target').value}/1…${d.steps}`
+    $('base').value = d.base; $('ratio').value = d.ratio; $('steps').value = d.steps; $('below').value = d.below
+    $('apply').textContent = `Aplicar a ${$('target').value}`
   }
 
   // --- Importar (red en la UI -> mensaje -> código principal) ---
@@ -54,7 +55,7 @@
 
   // --- Escala: la fórmula vive SOLO en el código principal; aquí solo se pide y se pinta ---
   const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
-  for (const id of ['base', 'ratio', 'steps']) $(id).oninput = requestPreview
+  for (const id of ['base', 'ratio', 'steps', 'below']) $(id).oninput = requestPreview
   $('target').onchange = () => { loadDefaults(); requestPreview() }
   $('apply').onclick = () => send({ type: 'apply-scale', target: $('target').value, ...scaleInput() })
 
@@ -65,7 +66,12 @@
       show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}`)
     if (msg.type === 'defaults') { DEFAULTS = msg.targets; loadDefaults(); requestPreview() }
     if (msg.type === 'scale-preview')
-      msg.error ? show($('preview'), msg.error, true) : show($('preview'), msg.values.join('  ·  '))
+      if (msg.error) show($('preview'), msg.error, true)
+      else {
+        const base = parseInt($('below').value, 10) // posición de la base = below (0-indexado)
+        show($('preview'), msg.values.map((v, i) => (i === base ? `[${v}]` : v)).join('  ·  ') + `\n(${msg.values.length} tokens, base entre [ ])`)
+        $('apply').textContent = `Aplicar a ${$('target').value}/1…${msg.values.length}`
+      }
     if (msg.type === 'scale-applied') {
       const extra = msg.leftover.length ? `\n⚠ Sin usar (no se borran): ${msg.target}/${msg.leftover.join(', ')}` : ''
       show($('preview'), `✓ ${msg.target}: ` + msg.values.join('  ·  ') + extra)
