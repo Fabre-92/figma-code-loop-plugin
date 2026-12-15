@@ -1,8 +1,8 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
-import { calcScale, flattenColors, flattenTokens, SCALE_TARGETS, type ScaleTarget, type TokenTree } from './tokens'
+import { calcScale, DEFAULT_FAMILIES, flattenColors, flattenTokens, SCALE_TARGETS, selectFamilies, type ScaleTarget, type TokenTree } from './tokens'
 
-figma.showUI(__html__, { width: 340, height: 580 })
+figma.showUI(__html__, { width: 360, height: 760 })
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
@@ -31,7 +31,7 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
 }
 
 /** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
-async function importTokens(tree: TokenTree, colorTheme: ColorTheme) {
+async function importTokens(tree: TokenTree, colorTheme: ColorTheme, families: string[]) {
   const flat = flattenTokens(tree)
   let created = 0
   let updated = 0
@@ -46,12 +46,12 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme) {
   }
   const collections = [...new Set(flat.map((t) => t.collection))]
 
-  const color = await importColorTokens(figma.variables, flattenColors(tree), colorTheme)
+  const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), families), colorTheme)
   return {
     created: created + color.created,
     updated: updated + color.updated,
     collections: [...collections, ...color.collections],
-    notes: color.notes,
+    notes: [...(families.length ? [`${families.length} tonos de color: ${families.join(', ')}`] : ['Sin tonos de color seleccionados: solo se importaron los tokens numéricos.']), ...color.notes],
   }
 }
 
@@ -73,7 +73,7 @@ async function applyScale(target: ScaleTarget, base: number, ratio: number, step
 }
 
 type UiMessage =
-  | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme }
+  | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; families: string[] }
   | { type: 'get-defaults' }
   | { type: 'calc-scale'; base: number; ratio: number; steps: number; below: number }
   | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number; below: number }
@@ -82,11 +82,12 @@ figma.ui.onmessage = async (msg: UiMessage) => {
   try {
     if (msg.type === 'import-tokens') {
       if (!COLOR_THEMES.includes(msg.colorTheme)) throw new Error(`Tema de color desconocido: ${msg.colorTheme}`)
-      const result = await importTokens(msg.tokens, msg.colorTheme)
+      if (!Array.isArray(msg.families) || !msg.families.every((f) => typeof f === 'string')) throw new Error('Lista de tonos no válida')
+      const result = await importTokens(msg.tokens, msg.colorTheme, msg.families)
       figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {
-      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS })
+      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS, families: DEFAULT_FAMILIES })
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {

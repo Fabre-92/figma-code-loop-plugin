@@ -11,6 +11,12 @@
   legend { font-size: 11px; color: #555; }
   label.opt { flex-direction: row; align-items: center; gap: 6px; font-size: 13px; color: #111; margin: 2px 0; }
   label.opt input { width: auto; }
+  .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+  .bar button { padding: 2px 8px; font-size: 11px; }
+  #fam-count { margin-left: auto; font-size: 11px; color: #555; }
+  .grouplabel { font-size: 11px; color: #555; margin: 6px 0 2px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 8px; max-height: 112px; overflow-y: auto; }
+  .grid label.opt { font-size: 12px; margin: 1px 0; }
   hr { border: 0; border-top: 1px solid #e4e4e7; margin: 16px 0 0; }
 </style>
 <h3>Figma Code Loop</h3>
@@ -21,6 +27,19 @@
   <label class="opt"><input type="radio" name="theme" value="both" checked /> Light y Dark (modos)</label>
   <label class="opt"><input type="radio" name="theme" value="light" /> Solo Light</label>
   <label class="opt"><input type="radio" name="theme" value="dark" /> Solo Dark</label>
+</fieldset>
+<fieldset>
+  <legend>Tonos de color</legend>
+  <div class="bar">
+    <button type="button" id="fam-default">Por defecto</button>
+    <button type="button" id="fam-all">Todos</button>
+    <button type="button" id="fam-none">Ninguno</button>
+    <span id="fam-count"></span>
+  </div>
+  <div class="grouplabel">Neutros</div>
+  <div class="grid" id="fam-neutral">Cargando…</div>
+  <div class="grouplabel">Tonos</div>
+  <div class="grid" id="fam-hue"></div>
 </fieldset>
 <button id="import">Importar tokens del repo</button>
 <pre id="out">(sin importar aún)</pre>
@@ -52,13 +71,42 @@
     $('apply').textContent = `Aplicar a ${$('target').value}`
   }
 
+  // --- Tonos de color: la lista sale del propio manifest; los valores por defecto, del código principal ---
+  let DEFAULT_FAMILIES = null
+  let manifest = null
+  const fetchManifest = async () => {
+    const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
+    if (!res.ok) throw new Error('GitHub respondió ' + res.status)
+    return res.json()
+  }
+  const famBoxes = () => [...document.querySelectorAll('#fam-neutral input, #fam-hue input')]
+  const selectedFamilies = () => famBoxes().filter((b) => b.checked).map((b) => b.value)
+  const updateCount = () => { $('fam-count').textContent = `${selectedFamilies().length} de ${famBoxes().length}` }
+  const setFamilies = (pred) => { famBoxes().forEach((b) => (b.checked = pred(b.value))); updateCount() }
+
+  function renderFamilies() {
+    if (!manifest || !DEFAULT_FAMILIES) return // hace falta tener las dos cosas
+    const color = manifest.color || {}
+    const isNeutral = (f) => color[f]['1'] && color[f]['1'].$extensions && color[f]['1'].$extensions.codeloop.neutral === true
+    const box = (f) => `<label class="opt"><input type="checkbox" value="${f}" ${DEFAULT_FAMILIES.includes(f) ? 'checked' : ''} /> ${f}</label>`
+    const names = Object.keys(color)
+    $('fam-neutral').innerHTML = names.filter(isNeutral).map(box).join('')
+    $('fam-hue').innerHTML = names.filter((f) => !isNeutral(f)).map(box).join('')
+    famBoxes().forEach((b) => (b.onchange = updateCount))
+    updateCount()
+  }
+  $('fam-default').onclick = () => setFamilies((f) => DEFAULT_FAMILIES && DEFAULT_FAMILIES.includes(f))
+  $('fam-all').onclick = () => setFamilies(() => true)
+  $('fam-none').onclick = () => setFamilies(() => false)
+  fetchManifest().then((m) => { manifest = m; renderFamilies() }).catch((e) => { $('fam-neutral').textContent = 'No se pudo cargar la lista: ' + e.message })
+
   // --- Importar (red en la UI -> mensaje -> código principal) ---
   $('import').onclick = async () => {
     show($('out'), 'Descargando tokens.json…')
     try {
       const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
       if (!res.ok) throw new Error('GitHub respondió ' + res.status)
-      send({ type: 'import-tokens', tokens: await res.json(), colorTheme: document.querySelector('input[name=theme]:checked').value })
+      send({ type: 'import-tokens', tokens: await res.json(), colorTheme: document.querySelector('input[name=theme]:checked').value, families: selectedFamilies() })
       show($('out'), 'Importando en Figma…')
     } catch (e) { show($('out'), 'Error: ' + e.message, true) }
   }
@@ -74,7 +122,7 @@
     if (!msg) return
     if (msg.type === 'import-result')
       show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}` + (msg.notes.length ? '\n\nℹ ' + msg.notes.join('\nℹ ') : ''))
-    if (msg.type === 'defaults') { DEFAULTS = msg.targets; loadDefaults(); requestPreview() }
+    if (msg.type === 'defaults') { DEFAULTS = msg.targets; DEFAULT_FAMILIES = msg.families; loadDefaults(); requestPreview(); renderFamilies() }
     if (msg.type === 'scale-preview')
       if (msg.error) show($('preview'), msg.error, true)
       else {

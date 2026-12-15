@@ -140,3 +140,15 @@ export function flattenColors(tree: TokenTree): FlatColor[] {
   }
   return out
 }
+
+/** Familias de color que se importan por defecto (las del slice: lo que expone el Button). */
+export const DEFAULT_FAMILIES = ['gray', 'indigo', 'crimson', 'green'] as const
+
+/** Deja solo las familias elegidas. Una familia que no existe en el manifest es un error, no se ignora. */
+export function selectFamilies(colors: FlatColor[], families: readonly string[]): FlatColor[] {
+  const available = new Set(colors.map((c) => c.family))
+  const unknown = families.filter((f) => !available.has(f))
+  if (unknown.length) throw new Error(`Familias de color que no están en el manifest: ${unknown.join(', ')}`)
+  const wanted = new Set(families)
+  return colors.filter((c) => wanted.has(c.family))
+}
