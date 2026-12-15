@@ -4,11 +4,18 @@ import type { FlatColor } from './tokens'
 
 export type VariablesApi = typeof figma.variables
 
+/** Una colección de color con sus variables por nombre ("indigo/9"): es a lo que apuntan los alias de los roles. */
+export interface ColorTarget {
+  collection: VariableCollection
+  variables: Map<string, Variable>
+}
+
 export interface ColorImportResult {
   created: number
   updated: number
   collections: string[]
   notes: string[]
+  targets: ColorTarget[]
 }
 
 /** Figma responde "Limited to N modes only" cuando el plan no permite más modos por colección. */
@@ -32,7 +39,7 @@ export async function importColorTokens(
   colors: FlatColor[],
   theme: ColorTheme = 'both',
 ): Promise<ColorImportResult> {
-  if (colors.length === 0) return { created: 0, updated: 0, collections: [], notes: [] }
+  if (colors.length === 0) return { created: 0, updated: 0, collections: [], notes: [], targets: [] }
   const notes: string[] = []
   const collections = await api.getLocalVariableCollectionsAsync()
 
@@ -97,6 +104,7 @@ export async function importColorTokens(
   const allColorVars = await api.getLocalVariablesAsync('COLOR')
   let created = 0
   let updated = 0
+  const resultTargets: ColorTarget[] = []
   for (const { collection, slots } of targets) {
     const existing = new Map(allColorVars.filter((v) => v.variableCollectionId === collection.id).map((v) => [v.name, v] as const))
     for (const c of colors) {
@@ -104,6 +112,7 @@ export async function importColorTokens(
       if (variable) updated++
       else {
         variable = api.createVariable(c.name, collection, 'COLOR')
+        existing.set(c.name, variable)
         created++
       }
       for (const slot of slots) variable.setValueForMode(slot.modeId, c[slot.key])
@@ -111,6 +120,7 @@ export async function importColorTokens(
       variable.setPluginData('editable', 'false')
       variable.setPluginData('neutral', String(c.neutral))
     }
+    resultTargets.push({ collection, variables: existing })
   }
-  return { created, updated, collections: targets.map((t) => t.collection.name), notes }
+  return { created, updated, collections: targets.map((t) => t.collection.name), notes, targets: resultTargets }
 }

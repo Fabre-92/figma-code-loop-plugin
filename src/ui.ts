@@ -1,5 +1,5 @@
 // UI del plugin (iframe): DOM y red. No toca `figma.*`; habla con el código principal por mensajes.
-import { familyPalette, nearestFamily, normalizeHex, type FamilyInfo, type TokenTree } from './tokens'
+import { familyPalette, familiesOf, nearestFamily, normalizeHex, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
 
 const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
 
@@ -13,12 +13,12 @@ const send = (msg: object) => parent.postMessage({ pluginMessage: msg }, '*')
 // ------------------------------------------------------------------ estado
 interface ScaleDefaults { base: number; ratio: number; steps: number; below: number }
 let scaleDefaults: Record<string, ScaleDefaults> | null = null
-let defaultFamilies: string[] | null = null
+let defaultRoles: readonly RoleDefault[] | null = null
 let manifest: TokenTree | null = null
 let palette: Record<string, FamilyInfo> = {}
 
-// ------------------------------------------------------------------ tonos de color
-interface Row { family: string; hex: string }
+// ------------------------------------------------------------------ roles de color
+interface Row { enabled: boolean; name: string; group: string; family: string; hex: string }
 let rows: Row[] = []
 
 const fetchManifest = async (): Promise<TokenTree> => {
@@ -27,18 +27,15 @@ const fetchManifest = async (): Promise<TokenTree> => {
   return res.json()
 }
 
-/** Familias distintas elegidas (si dos filas coinciden, cuenta una). */
-const selectedFamilies = () => [...new Set(rows.map((r) => r.family))]
+const activeRoles = () => rows.filter((r) => r.enabled).map((r) => ({ name: r.name, family: r.family }))
+const nameIsBad = (i: number) => !ROLE_NAME_RE.test(rows[i].name) || rows.findIndex((r) => r.name === rows[i].name) !== i
+
 const updateCount = () => {
-  $('fam-count').textContent = `${selectedFamilies().length} tonos`
-  document.querySelectorAll<HTMLElement>('#rows .row').forEach((el, i) => {
-    const dup = rows.findIndex((r) => r.family === rows[i].family) !== i
-    el.classList.toggle('dup', dup)
-    if (dup) el.querySelector<HTMLElement>('.note')!.textContent = 'repetida: cuenta una vez'
-  })
+  const roles = activeRoles()
+  $('fam-count').textContent = `${roles.length} roles · ${familiesOf(roles).length} familias`
 }
 
-const describe = (distance: number) => (distance < 0.5 ? 'exacta' : `≈ aproximada (Δ${Math.round(distance)})`)
+const describe = (distance: number) => (distance < 0.5 ? 'exacta' : `≈ Δ${Math.round(distance)}`)
 
 function familySelect(selected: string): HTMLSelectElement {
   const select = document.createElement('select')
@@ -61,9 +58,19 @@ function familySelect(selected: string): HTMLSelectElement {
 function renderRows() {
   const host = $('rows')
   host.innerHTML = ''
+  let lastGroup = ''
   rows.forEach((row, i) => {
+    if (row.group !== lastGroup) {
+      const h = document.createElement('div')
+      h.className = 'group'
+      h.textContent = row.group
+      host.appendChild(h)
+      lastGroup = row.group
+    }
     const el = document.createElement('div')
-    el.className = 'row'
+    el.className = 'row' + (row.enabled ? '' : ' off')
+    const on = Object.assign(document.createElement('input'), { type: 'checkbox', checked: row.enabled, title: 'Activar este rol' })
+    const name = Object.assign(document.createElement('input'), { type: 'text', className: 'name', value: row.name, maxLength: 30 })
     const picker = Object.assign(document.createElement('input'), { type: 'color', value: row.hex })
     const text = Object.assign(document.createElement('input'), { type: 'text', className: 'hex', value: row.hex, maxLength: 7 })
     const swatch = document.createElement('span')
@@ -71,7 +78,7 @@ function renderRows() {
     const select = familySelect(row.family)
     const note = document.createElement('span')
     note.className = 'note'
-    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '✕', title: 'Quitar' })
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '✕', title: 'Quitar este rol' })
 
     const paint = (distance: number) => {
       swatch.style.background = palette[rows[i].family].hex
@@ -84,7 +91,7 @@ function renderRows() {
       text.classList.toggle('bad', !hex)
       if (!hex) return
       const m = nearestFamily(hex, palette)
-      rows[i] = { family: m.family, hex }
+      rows[i] = { ...rows[i], family: m.family, hex }
       picker.value = hex
       select.value = m.family
       paint(m.distance)
@@ -92,41 +99,52 @@ function renderRows() {
     // Elegir por familia: el color pasa a ser exactamente el de esa familia.
     const fromFamily = (family: string) => {
       const hex = palette[family].hex
-      rows[i] = { family, hex }
+      rows[i] = { ...rows[i], family, hex }
       picker.value = text.value = hex
       text.classList.remove('bad')
       paint(0)
     }
+    on.onchange = () => { rows[i].enabled = on.checked; el.classList.toggle('off', !on.checked); updateCount() }
+    name.oninput = () => { rows[i].name = name.value.trim().toLowerCase(); renderNameState() }
     picker.oninput = () => { text.value = picker.value; fromHex(picker.value) }
     text.oninput = () => fromHex(text.value)
     select.onchange = () => fromFamily(select.value)
     del.onclick = () => { rows.splice(i, 1); renderRows() }
 
-    el.append(picker, text, swatch, select, note, del)
+    el.append(on, name, picker, text, swatch, select, note, del)
     host.appendChild(el)
     swatch.style.background = palette[row.family].hex
     note.textContent = describe(nearestFamily(row.hex, palette).distance)
   })
-  if (rows.length === 0) host.textContent = 'Ningún tono: solo se importarán los tokens numéricos.'
+  renderNameState()
+  if (rows.length === 0) host.textContent = 'Ningún rol: solo se importarán los tokens numéricos.'
   updateCount()
 }
 
+/** Marca en rojo los nombres de rol no válidos o repetidos (sin repintar las filas: así no se pierde el foco al teclear). */
+function renderNameState() {
+  document.querySelectorAll<HTMLInputElement>('#rows input.name').forEach((el, i) => el.classList.toggle('bad', nameIsBad(i)))
+}
+
 const resetRows = () => {
-  rows = (defaultFamilies ?? []).filter((f) => palette[f]).map((family) => ({ family, hex: palette[family].hex }))
+  rows = (defaultRoles ?? [])
+    .filter((r) => palette[r.family])
+    .map((r) => ({ enabled: r.enabled, name: r.name, group: r.group, family: r.family, hex: palette[r.family].hex }))
   renderRows()
 }
 
 function addRow() {
   const used = new Set(rows.map((r) => r.family))
-  const family = Object.keys(palette).find((f) => !used.has(f))
-  if (!family) return
-  rows.push({ family, hex: palette[family].hex })
+  const family = Object.keys(palette).find((f) => !used.has(f)) ?? Object.keys(palette)[0]
+  let n = 1
+  while (rows.some((r) => r.name === `rol-${n}`)) n++
+  rows.push({ enabled: true, name: `rol-${n}`, group: 'Personalizados', family, hex: palette[family].hex })
   renderRows()
   $('rows').scrollTop = $('rows').scrollHeight
 }
 
 function maybeRenderRows() {
-  if (!manifest || !defaultFamilies) return // hacen falta las dos cosas
+  if (!manifest || !defaultRoles) return // hacen falta las dos cosas
   palette = familyPalette(manifest)
   resetRows()
 }
@@ -139,11 +157,13 @@ fetchManifest()
 
 // ------------------------------------------------------------------ importar
 $('import').onclick = async () => {
-  show($('out'), 'Descargando tokens.json…')
   try {
+    const roles = activeRoles()
+    validateRoles(roles) // nombres válidos y sin repetir, antes de tocar la red
+    show($('out'), 'Descargando tokens.json…')
     const tokens = await fetchManifest()
     const theme = document.querySelector<HTMLInputElement>('input[name=theme]:checked')!.value
-    send({ type: 'import-tokens', tokens, colorTheme: theme, families: selectedFamilies() })
+    send({ type: 'import-tokens', tokens, colorTheme: theme, roles })
     show($('out'), 'Importando en Figma…')
   } catch (e) {
     show($('out'), 'Error: ' + (e as Error).message, true)
@@ -180,7 +200,7 @@ $('apply').onclick = () => send({ type: 'apply-scale', target: target(), ...scal
 interface MainMessage {
   type: string
   created?: number; updated?: number; collections?: string[]; notes?: string[]
-  targets?: Record<string, ScaleDefaults>; families?: string[]
+  targets?: Record<string, ScaleDefaults>; roles?: RoleDefault[]
   values?: number[]; error?: string; target?: string; leftover?: string[]; message?: string
 }
 
@@ -190,7 +210,7 @@ window.onmessage = (e: MessageEvent) => {
   switch (msg.type) {
     case 'defaults':
       scaleDefaults = msg.targets!
-      defaultFamilies = msg.families!
+      defaultRoles = msg.roles!
       loadScaleDefaults()
       requestPreview()
       maybeRenderRows()

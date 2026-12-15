@@ -1,8 +1,9 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
-import { calcScale, DEFAULT_FAMILIES, flattenColors, flattenTokens, SCALE_TARGETS, selectFamilies, type ScaleTarget, type TokenTree } from './tokens'
+import { importRoleTokens } from './roles-import'
+import { calcScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, SCALE_TARGETS, selectFamilies, validateRoles, type Role, type ScaleTarget, type TokenTree } from './tokens'
 
-figma.showUI(__html__, { width: 360, height: 760 })
+figma.showUI(__html__, { width: 460, height: 820 })
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
@@ -31,7 +32,7 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
 }
 
 /** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
-async function importTokens(tree: TokenTree, colorTheme: ColorTheme, families: string[]) {
+async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role[]) {
   const flat = flattenTokens(tree)
   let created = 0
   let updated = 0
@@ -46,12 +47,17 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, families: s
   }
   const collections = [...new Set(flat.map((t) => t.collection))]
 
-  const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), families), colorTheme)
+  // Primitivas: las familias que usan los roles. Después, los roles como alias de esas primitivas.
+  const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), familiesOf(roles)), colorTheme)
+  const rolesResult = await importRoleTokens(figma.variables, roles, color.targets)
+  const summary = roles.length
+    ? `${roles.length} roles: ${roles.map((r) => `${r.name}→${r.family}`).join(', ')}`
+    : 'Sin roles activos: solo se importaron los tokens numéricos.'
   return {
-    created: created + color.created,
-    updated: updated + color.updated,
-    collections: [...collections, ...color.collections],
-    notes: [...(families.length ? [`${families.length} tonos de color: ${families.join(', ')}`] : ['Sin tonos de color seleccionados: solo se importaron los tokens numéricos.']), ...color.notes],
+    created: created + color.created + rolesResult.created,
+    updated: updated + color.updated + rolesResult.updated,
+    collections: [...collections, ...color.collections, ...rolesResult.collections],
+    notes: [summary, ...color.notes, ...rolesResult.notes],
   }
 }
 
@@ -73,7 +79,7 @@ async function applyScale(target: ScaleTarget, base: number, ratio: number, step
 }
 
 type UiMessage =
-  | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; families: string[] }
+  | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; roles: Role[] }
   | { type: 'get-defaults' }
   | { type: 'calc-scale'; base: number; ratio: number; steps: number; below: number }
   | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number; below: number }
@@ -82,12 +88,14 @@ figma.ui.onmessage = async (msg: UiMessage) => {
   try {
     if (msg.type === 'import-tokens') {
       if (!COLOR_THEMES.includes(msg.colorTheme)) throw new Error(`Tema de color desconocido: ${msg.colorTheme}`)
-      if (!Array.isArray(msg.families) || !msg.families.every((f) => typeof f === 'string')) throw new Error('Lista de tonos no válida')
-      const result = await importTokens(msg.tokens, msg.colorTheme, msg.families)
+      if (!Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r?.name === 'string' && typeof r?.family === 'string'))
+        throw new Error('Lista de roles no válida')
+      validateRoles(msg.roles)
+      const result = await importTokens(msg.tokens, msg.colorTheme, msg.roles)
       figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {
-      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS, families: DEFAULT_FAMILIES })
+      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS, roles: DEFAULT_ROLES })
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {

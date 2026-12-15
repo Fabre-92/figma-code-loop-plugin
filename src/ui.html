@@ -14,15 +14,19 @@
   .bar { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
   .bar button { padding: 2px 8px; font-size: 11px; }
   #fam-count { margin-left: auto; font-size: 11px; color: #555; }
-  #rows { max-height: 210px; overflow-y: auto; }
+  #rows { max-height: 300px; overflow-y: auto; }
+  .group { font-size: 11px; font-weight: 600; color: #555; margin: 8px 0 0; text-transform: uppercase; letter-spacing: .04em; }
   .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+  .row.off { opacity: .45; }
+  .row input[type=checkbox] { width: auto; margin: 0; }
+  .row input.name { width: 82px; font-size: 12px; }
+  .row input.name.bad { outline: 1px solid #b42318; }
   .row input[type=color] { width: 32px; height: 26px; padding: 0; border: 1px solid #ccc; background: none; }
   .row input.hex { width: 68px; font-family: ui-monospace, monospace; font-size: 12px; }
   .row input.hex.bad { outline: 1px solid #b42318; }
   .row select { width: 104px; font-size: 12px; }
   .swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0, 0, 0, .2); flex: none; }
-  .note { font-size: 11px; color: #555; flex: 1; white-space: nowrap; }
-  .row.dup .note { color: #b42318; }
+  .note { font-size: 11px; color: #555; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .del { padding: 0 6px; font-size: 12px; }
   hr { border: 0; border-top: 1px solid #e4e4e7; margin: 16px 0 0; }
 </style>
@@ -36,10 +40,10 @@
   <label class="opt"><input type="radio" name="theme" value="dark" /> Solo Dark</label>
 </fieldset>
 <fieldset>
-  <legend>Tonos de color</legend>
+  <legend>Roles de color</legend>
   <div class="bar">
     <button type="button" id="fam-default">Por defecto</button>
-    <button type="button" id="fam-add">+ Añadir tono</button>
+    <button type="button" id="fam-add">+ Añadir rol</button>
     <span id="fam-count"></span>
   </div>
   <div id="rows">Cargando…</div>

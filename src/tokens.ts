@@ -141,8 +141,39 @@ export function flattenColors(tree: TokenTree): FlatColor[] {
   return out
 }
 
-/** Familias de color que se importan por defecto (las del slice: lo que expone el Button). */
-export const DEFAULT_FAMILIES = ['gray', 'indigo', 'crimson', 'green'] as const
+// ------------------------------------------------------------------ roles
+
+/** Un rol es un nombre que TÚ eliges (primary, danger…) que apunta a una familia de Radix. */
+export interface Role { name: string; family: string }
+export interface RoleDefault extends Role { group: 'Neutro' | 'Marca' | 'Estado'; enabled: boolean }
+
+/** Roles de partida: los de marca opcionales (secondary y tertiary apagados) y los de estado con color por defecto. */
+export const DEFAULT_ROLES: readonly RoleDefault[] = [
+  { name: 'neutral', family: 'gray', group: 'Neutro', enabled: true },
+  { name: 'primary', family: 'indigo', group: 'Marca', enabled: true },
+  { name: 'secondary', family: 'violet', group: 'Marca', enabled: false },
+  { name: 'tertiary', family: 'teal', group: 'Marca', enabled: false },
+  { name: 'danger', family: 'crimson', group: 'Estado', enabled: true },
+  { name: 'success', family: 'green', group: 'Estado', enabled: true },
+  { name: 'warning', family: 'amber', group: 'Estado', enabled: true },
+  { name: 'info', family: 'blue', group: 'Estado', enabled: true },
+]
+
+/** El nombre del rol pasa a ser un grupo de variables ("primary/9"): sin barras, mayúsculas ni espacios. */
+export const ROLE_NAME_RE = /^[a-z][a-z0-9-]{0,29}$/
+
+export function validateRoles(roles: readonly Role[]): void {
+  const seen = new Set<string>()
+  for (const r of roles) {
+    if (!ROLE_NAME_RE.test(r.name))
+      throw new Error(`Nombre de rol no válido: "${r.name}" (minúsculas, números y guiones; empieza por letra; máx. 30)`)
+    if (seen.has(r.name)) throw new Error(`Rol repetido: "${r.name}"`)
+    seen.add(r.name)
+  }
+}
+
+/** Familias distintas que usan los roles (cada una se importa una sola vez como primitiva). */
+export const familiesOf = (roles: readonly Role[]): string[] => [...new Set(roles.map((r) => r.family))]
 
 /** Deja solo las familias elegidas. Una familia que no existe en el manifest es un error, no se ignora. */
 export function selectFamilies(colors: FlatColor[], families: readonly string[]): FlatColor[] {
