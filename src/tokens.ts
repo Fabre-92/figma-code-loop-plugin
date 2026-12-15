@@ -69,15 +69,20 @@ export const MAX_STEPS = 20
 /** Radio "completo" (píldora). Valor fijo, NO sale de la escala: una esquina de 999 px nunca se queda corta. */
 export const RADIUS_FULL = 999
 
-/** Destinos de la calculadora: cada uno es una colección de Figma con variables "1"…"N". */
-export const SCALE_TARGETS = {
-  // reproduce la escala de Radix: 3 4 6 8 12 16
-  // máximo 6 tokens numerados (+ `full`, fijo)
-  Radius: { base: 3, ratio: 1.4, steps: 6, below: 0, max: 6 },
-  // 2 pasos por debajo de la base + base + 7 por encima = 10 tokens: 2 3 4 6 8 11 15 22 30 42
-  Space: { base: 4, ratio: 1.4, steps: 8, below: 2, max: MAX_STEPS },
+/**
+ * ESCALA MAESTRA: una base y una escala generan Radius y Space a la vez (cambiar una mueve las dos).
+ *  - Radius toma los pasos 1…N de la escala (máx. 6) y además tiene `full` aparte (RADIUS_FULL).
+ *  - Space usa la misma fórmula con más pasos (hasta 20) y, si se quiere, pasos por debajo de la base.
+ * Con base 3 y escala 1,4: Radius = 3 4 6 8 12 16 (la escala de Radix) y Space = 3 4 6 8 12 16 23 32 44 62.
+ */
+export const SCALE_DEFAULTS = {
+  base: 3,
+  ratio: 1.4,
+  radius: { steps: 6, max: 6 },
+  space: { steps: 10, below: 0, max: MAX_STEPS },
 } as const
-export type ScaleTarget = keyof typeof SCALE_TARGETS
+
+export interface MasterScaleInput { base: number; ratio: number; radiusSteps: number; spaceSteps: number; spaceBelow: number }
 
 /**
  * Escala geométrica: valor(i) = redondear(base × escala^i), con i = −below … steps−1.
@@ -97,6 +102,16 @@ export function calcScale(input: { base: number; ratio: number; steps: number; b
   const zero = values.indexOf(0)
   if (zero !== -1) throw new Error(`El paso ${zero + 1} sale 0: reduce los pasos por debajo o sube la base`)
   return values
+}
+
+/** Calcula Radius y Space con la misma base y escala. Valida las dos antes de que nadie escriba nada. */
+export function calcMasterScale(i: MasterScaleInput): { radius: number[]; space: number[] } {
+  const withPrefix = <T>(label: string, f: () => T): T => {
+    try { return f() } catch (e) { throw new Error(`${label}: ${e instanceof Error ? e.message : String(e)}`) }
+  }
+  const radius = withPrefix('Radius', () => calcScale({ base: i.base, ratio: i.ratio, steps: i.radiusSteps, below: 0, max: SCALE_DEFAULTS.radius.max }))
+  const space = withPrefix('Space', () => calcScale({ base: i.base, ratio: i.ratio, steps: i.spaceSteps, below: i.spaceBelow, max: SCALE_DEFAULTS.space.max }))
+  return { radius, space }
 }
 
 // ---------------------------------------------------------------- color

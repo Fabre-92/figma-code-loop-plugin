@@ -1,7 +1,7 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { importRoleTokens } from './roles-import'
-import { calcScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_TARGETS, selectFamilies, validateRoles, type Role, type ScaleTarget, type TokenTree } from './tokens'
+import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 460, height: 820 })
 
@@ -71,29 +71,31 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
   }
 }
 
-/** Escribe la escala calculada en <destino>/1…N. No borra variables sobrantes: avisa de ellas. */
-async function applyScale(target: ScaleTarget, base: number, ratio: number, steps: number, below: number) {
-  if (!(target in SCALE_TARGETS)) throw new Error(`Destino desconocido: ${target}`)
-  const values = calcScale({ base, ratio, steps, below, max: SCALE_TARGETS[target].max })
-  const total = values.length
-  for (let i = 0; i < values.length; i++) await upsertFloat(target, String(i + 1), values[i])
-  if (target === 'Radius') await upsertRadiusFull()
-
-  // Variables numeradas que ya existían por encima del total (pueden estar en uso: no se tocan).
+/** Escribe <colección>/1…N. No borra sobrantes (pueden estar en uso): devuelve cuáles quedaron por encima. */
+async function writeScale(collection: 'Radius' | 'Space', values: number[]) {
+  for (let i = 0; i < values.length; i++) await upsertFloat(collection, String(i + 1), values[i])
   const collections = await figma.variables.getLocalVariableCollectionsAsync()
-  const col = collections.find((c) => c.name === target)
+  const col = collections.find((c) => c.name === collection)
   const all = await figma.variables.getLocalVariablesAsync('FLOAT')
-  const leftover = all
-    .filter((v) => col && v.variableCollectionId === col.id && /^\d+$/.test(v.name) && Number(v.name) > total)
+  return all
+    .filter((v) => col && v.variableCollectionId === col.id && /^\d+$/.test(v.name) && Number(v.name) > values.length)
     .map((v) => v.name)
-  return { target, values, leftover }
+}
+
+/** Escala maestra: una base y una escala escriben Radius (+ full) y Space. Valida todo antes de escribir. */
+async function applyMasterScale(input: MasterScaleInput) {
+  const { radius, space } = calcMasterScale(input)
+  const leftoverRadius = await writeScale('Radius', radius)
+  await upsertRadiusFull()
+  const leftoverSpace = await writeScale('Space', space)
+  return { radius, space, leftover: { Radius: leftoverRadius, Space: leftoverSpace } }
 }
 
 type UiMessage =
   | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; roles: Role[] }
   | { type: 'get-defaults' }
-  | { type: 'calc-scale'; target?: ScaleTarget; base: number; ratio: number; steps: number; below: number }
-  | { type: 'apply-scale'; target: ScaleTarget; base: number; ratio: number; steps: number; below: number }
+  | ({ type: 'calc-scale' } & MasterScaleInput)
+  | ({ type: 'apply-scale' } & MasterScaleInput)
 
 figma.ui.onmessage = async (msg: UiMessage) => {
   try {
@@ -106,18 +108,17 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {
-      figma.ui.postMessage({ type: 'defaults', targets: SCALE_TARGETS, roles: DEFAULT_ROLES })
+      figma.ui.postMessage({ type: 'defaults', scale: SCALE_DEFAULTS, roles: DEFAULT_ROLES })
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {
-        const max = msg.target && msg.target in SCALE_TARGETS ? SCALE_TARGETS[msg.target].max : undefined
-        figma.ui.postMessage({ type: 'scale-preview', values: calcScale({ ...msg, max }) })
+        figma.ui.postMessage({ type: 'scale-preview', ...calcMasterScale(msg) })
       } catch (e) {
         figma.ui.postMessage({ type: 'scale-preview', error: e instanceof Error ? e.message : String(e) })
       }
     } else if (msg.type === 'apply-scale') {
-      const r = await applyScale(msg.target, msg.base, msg.ratio, msg.steps, msg.below)
-      figma.notify(`Escala de ${r.target} aplicada: ${r.values.join(', ')}`)
+      const r = await applyMasterScale(msg)
+      figma.notify(`Escala aplicada. Radius: ${r.radius.join(', ')} (+ full) · Space: ${r.space.join(', ')}`)
       figma.ui.postMessage({ type: 'scale-applied', ...r })
     }
   } catch (e) {

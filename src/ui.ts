@@ -11,8 +11,8 @@ const show = (el: HTMLElement, text: string, isErr = false) => {
 const send = (msg: object) => parent.postMessage({ pluginMessage: msg }, '*')
 
 // ------------------------------------------------------------------ estado
-interface ScaleDefaults { base: number; ratio: number; steps: number; below: number; max: number }
-let scaleDefaults: Record<string, ScaleDefaults> | null = null
+interface ScaleDefaults { base: number; ratio: number; radius: { steps: number; max: number }; space: { steps: number; below: number; max: number } }
+let scaleDefaults: ScaleDefaults | null = null
 let defaultRoles: readonly RoleDefault[] | null = null
 let manifest: TokenTree | null = null
 let palette: Record<string, FamilyInfo> = {}
@@ -170,41 +170,44 @@ $('import').onclick = async () => {
   }
 }
 
-// ------------------------------------------------------------------ calculadora de escala
-// La fórmula vive SOLO en el código principal; aquí solo se pide y se pinta.
+// ------------------------------------------------------------------ calculadora de escala (maestra)
+// Una base y una escala generan Radius y Space a la vez. La fórmula vive SOLO en el código principal.
 const num = (id: string) => $<HTMLInputElement>(id).value
 const scaleInput = () => ({
   base: parseFloat(num('base')),
   ratio: parseFloat(num('ratio')),
-  steps: parseInt(num('steps'), 10),
-  below: parseInt(num('below'), 10),
+  radiusSteps: parseInt(num('radius-steps'), 10),
+  spaceSteps: parseInt(num('space-steps'), 10),
+  spaceBelow: parseInt(num('space-below'), 10),
 })
-const target = () => $<HTMLSelectElement>('target').value
 
 function loadScaleDefaults() {
   if (!scaleDefaults) return
-  const d = scaleDefaults[target()]
+  const d = scaleDefaults
   $<HTMLInputElement>('base').value = String(d.base)
   $<HTMLInputElement>('ratio').value = String(d.ratio)
-  $<HTMLInputElement>('steps').value = String(d.steps)
-  $<HTMLInputElement>('below').value = String(d.below)
-  // el máximo de cada destino lo dicta el código principal (Radius: 6)
-  $<HTMLInputElement>('steps').max = String(d.max)
-  $<HTMLInputElement>('below').max = String(d.max - 1)
-  $('apply').textContent = `Aplicar a ${target()}`
+  $<HTMLInputElement>('radius-steps').value = String(d.radius.steps)
+  $<HTMLInputElement>('space-steps').value = String(d.space.steps)
+  $<HTMLInputElement>('space-below').value = String(d.space.below)
+  // los máximos los dicta el código principal (Radius: 6)
+  $<HTMLInputElement>('radius-steps').max = String(d.radius.max)
+  $<HTMLInputElement>('space-steps').max = String(d.space.max)
+  $<HTMLInputElement>('space-below').max = String(d.space.max - 1)
 }
-const requestPreview = () => send({ type: 'calc-scale', target: target(), ...scaleInput() })
+const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
 
-for (const id of ['base', 'ratio', 'steps', 'below']) $(id).oninput = requestPreview
-$('target').onchange = () => { loadScaleDefaults(); requestPreview() }
-$('apply').onclick = () => send({ type: 'apply-scale', target: target(), ...scaleInput() })
+for (const id of ['base', 'ratio', 'radius-steps', 'space-steps', 'space-below']) $(id).oninput = requestPreview
+$('apply').onclick = () => send({ type: 'apply-scale', ...scaleInput() })
+
+/** "3 · [4] · 6": la base va entre corchetes. */
+const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join(' · ')
 
 // ------------------------------------------------------------------ mensajes del código principal
 interface MainMessage {
   type: string
   created?: number; updated?: number; collections?: string[]; notes?: string[]
-  targets?: Record<string, ScaleDefaults>; roles?: RoleDefault[]
-  values?: number[]; error?: string; target?: string; leftover?: string[]; message?: string
+  scale?: ScaleDefaults; roles?: RoleDefault[]
+  radius?: number[]; space?: number[]; error?: string; leftover?: { Radius: string[]; Space: string[] }; message?: string
 }
 
 window.onmessage = (e: MessageEvent) => {
@@ -212,7 +215,7 @@ window.onmessage = (e: MessageEvent) => {
   if (!msg) return
   switch (msg.type) {
     case 'defaults':
-      scaleDefaults = msg.targets!
+      scaleDefaults = msg.scale!
       defaultRoles = msg.roles!
       loadScaleDefaults()
       requestPreview()
@@ -226,17 +229,19 @@ window.onmessage = (e: MessageEvent) => {
     case 'scale-preview':
       if (msg.error) show($('preview'), msg.error, true)
       else {
-        const baseAt = parseInt(num('below'), 10) // posición de la base (0-indexado)
-        const line = msg.values!.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join('  ·  ')
-        const full = target() === 'Radius' ? `  +  full = ${RADIUS_FULL}` : ''
-        show($('preview'), `${line}${full}\n(${msg.values!.length} tokens, base entre [ ])`)
-        $('apply').textContent = `Aplicar a ${target()}/1…${msg.values!.length}`
+        const below = parseInt(num('space-below'), 10) // posición de la base en Space (0-indexado)
+        show(
+          $('preview'),
+          `Radius  ${scaleLine(msg.radius!, 0)} + full ${RADIUS_FULL}\nSpace   ${scaleLine(msg.space!, below)}\n(${msg.radius!.length} + ${msg.space!.length} tokens, base entre [ ])`,
+        )
       }
       break
     case 'scale-applied': {
-      const extra = msg.leftover!.length ? `\n⚠ Sin usar (no se borran): ${msg.target}/${msg.leftover!.join(', ')}` : ''
-      const full = msg.target === 'Radius' ? `  +  full = ${RADIUS_FULL}` : ''
-      show($('preview'), `✓ ${msg.target}: ${msg.values!.join('  ·  ')}${full}${extra}`)
+      const warn = (['Radius', 'Space'] as const)
+        .filter((c) => msg.leftover![c].length)
+        .map((c) => `\n⚠ Sin usar (no se borran): ${c}/${msg.leftover![c].join(', ')}`)
+        .join('')
+      show($('preview'), `✓ Radius ${msg.radius!.join(' · ')} + full ${RADIUS_FULL}\n✓ Space  ${msg.space!.join(' · ')}${warn}`)
       break
     }
     case 'error':

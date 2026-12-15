@@ -6,6 +6,7 @@
   label { display: inline-flex; flex-direction: column; font-size: 11px; color: #555; margin-right: 8px; }
   input, select { width: 70px; padding: 4px; font-size: 13px; }
   pre { background: #f4f4f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; margin: 8px 0 0; }
+  #preview { font-size: 11px; }  /* que las 10 cifras de Space quepan en una línea */
   .err { color: #b42318; }
   fieldset { border: 1px solid #e4e4e7; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px 6px; min-width: 0; }
   legend { font-size: 11px; color: #555; }
@@ -54,14 +55,13 @@
 
 <hr />
 <h4>2 · Calculadora de escala</h4>
-<label>Destino
-  <select id="target"><option>Radius</option><option>Space</option></select>
-</label>
 <label>Base <input id="base" type="number" min="0" step="any" /></label>
 <label>Escala <input id="ratio" type="number" min="0" step="any" /></label>
-<label>Pasos <input id="steps" type="number" min="1" max="20" step="1" /></label>
-<label>Por debajo <input id="below" type="number" min="0" max="19" step="1" /></label>
+<br />
+<label>Radius · pasos <input id="radius-steps" type="number" min="1" max="6" step="1" /></label>
+<label>Space · pasos <input id="space-steps" type="number" min="1" max="20" step="1" /></label>
+<label>Space · por debajo <input id="space-below" type="number" min="0" max="19" step="1" /></label>
 <pre id="preview">…</pre>
-<button id="apply" style="margin-top: 8px">Aplicar</button>
+<button id="apply" style="margin-top: 8px">Aplicar escala a Radius y Space</button>
 
 <!-- UI_SCRIPT -->
