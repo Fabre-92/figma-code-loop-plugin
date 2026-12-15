@@ -1,4 +1,5 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
+import { importColorTokens } from './color-import'
 import { calcScale, flattenColors, flattenTokens, SCALE_TARGETS, type ScaleTarget, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 340, height: 520 })
@@ -29,48 +30,6 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
   return isNew
 }
 
-/** Colección "Color": modos Light y Dark, una variable COLOR por token ("indigo/9"). Idempotente. */
-async function importColors(tree: TokenTree) {
-  const colors = flattenColors(tree)
-  if (colors.length === 0) return { created: 0, updated: 0 }
-
-  // Una sola consulta a Figma; después se busca en memoria (son cientos de variables).
-  const collections = await figma.variables.getLocalVariableCollectionsAsync()
-  let collection = collections.find((c) => c.name === 'Color')
-  if (!collection) {
-    collection = figma.variables.createVariableCollection('Color')
-    collection.renameMode(collection.modes[0].modeId, 'Light')
-  }
-  let dark = collection.modes.find((m) => m.name === 'Dark')
-  const light = collection.modes.find((m) => m.name === 'Light')
-  if (!light) throw new Error('La colección "Color" existe pero no tiene un modo llamado "Light"')
-  if (!dark) dark = { modeId: collection.addMode('Dark'), name: 'Dark' }
-
-  const id = collection.id
-  const existing = new Map(
-    (await figma.variables.getLocalVariablesAsync('COLOR'))
-      .filter((v) => v.variableCollectionId === id)
-      .map((v) => [v.name, v] as const),
-  )
-
-  let created = 0
-  let updated = 0
-  for (const c of colors) {
-    let variable = existing.get(c.name)
-    if (variable) updated++
-    else {
-      variable = figma.variables.createVariable(c.name, collection, 'COLOR')
-      created++
-    }
-    variable.setValueForMode(light.modeId, c.light)
-    variable.setValueForMode(dark.modeId, c.dark)
-    if (c.cssVar) variable.setPluginData('cssVar', c.cssVar)
-    variable.setPluginData('editable', 'false')
-    variable.setPluginData('neutral', String(c.neutral))
-  }
-  return { created, updated }
-}
-
 /** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
 async function importTokens(tree: TokenTree) {
   const flat = flattenTokens(tree)
@@ -87,9 +46,13 @@ async function importTokens(tree: TokenTree) {
   }
   const collections = [...new Set(flat.map((t) => t.collection))]
 
-  const color = await importColors(tree)
-  if (color.created + color.updated > 0) collections.push('Color')
-  return { created: created + color.created, updated: updated + color.updated, collections }
+  const color = await importColorTokens(figma.variables, flattenColors(tree))
+  return {
+    created: created + color.created,
+    updated: updated + color.updated,
+    collections: [...collections, ...color.collections],
+    notes: color.notes,
+  }
 }
 
 /** Escribe la escala calculada en <destino>/1…N. No borra variables sobrantes: avisa de ellas. */

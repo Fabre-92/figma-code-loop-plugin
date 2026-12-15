@@ -63,7 +63,7 @@
     const msg = e.data.pluginMessage
     if (!msg) return
     if (msg.type === 'import-result')
-      show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}`)
+      show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections.join(', ')}` + (msg.notes.length ? '\n\nℹ ' + msg.notes.join('\nℹ ') : ''))
     if (msg.type === 'defaults') { DEFAULTS = msg.targets; loadDefaults(); requestPreview() }
     if (msg.type === 'scale-preview')
       if (msg.error) show($('preview'), msg.error, true)
