@@ -1,0 +1,14 @@
+{
+  "name": "Figma Code Loop",
+  "id": "0000000000000000000",
+  "api": "1.0.0",
+  "main": "dist/code.js",
+  "ui": "dist/ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": {
+    "allowedDomains": ["none"],
+    "devAllowedDomains": ["http://localhost:3000"],
+    "reasoning": "Solo habla con el servicio local de desarrollo (lee el repo, abre PRs, llama a la IA)."
+  }
+}

@@ -1,0 +1,22 @@
+<!-- UI — corre en un iframe: DOM y fetch sí, `figma.*` no. -->
+<style>
+  body { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 16px; }
+  button { padding: 6px 12px; }
+  pre { background: #f4f4f5; padding: 8px; border-radius: 6px; }
+</style>
+<h3>Figma Code Loop</h3>
+<button id="ping">Ping al código principal</button>
+<pre id="out">(sin respuesta aún)</pre>
+<script>
+  // Camino 1: UI → principal.
+  document.getElementById('ping').onclick = () => {
+    parent.postMessage({ pluginMessage: { type: 'ping' } }, '*')
+  }
+  // Camino 4: la UI recibe (principal → UI).
+  window.onmessage = (e) => {
+    const msg = e.data.pluginMessage
+    if (msg && msg.type === 'pong') {
+      document.getElementById('out').textContent = JSON.stringify(msg, null, 2)
+    }
+  }
+</script>
