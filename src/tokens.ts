@@ -64,7 +64,7 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
   return out
 }
 
-export const MAX_STEPS = 20
+export const MAX_STEPS = 26
 
 /** Radio "completo" (píldora). Valor fijo, NO sale de la escala: una esquina de 999 px nunca se queda corta. */
 export const RADIUS_FULL = 999
@@ -72,7 +72,7 @@ export const RADIUS_FULL = 999
 /**
  * ESCALA MAESTRA: una base y una escala generan Radius y Space a la vez (cambiar una mueve las dos).
  *  - Radius toma los pasos 1…N de la escala (máx. 6) y además tiene `full` aparte (RADIUS_FULL).
- *  - Space usa la misma fórmula con más pasos (hasta 20) y, si se quiere, pasos por debajo de la base.
+ *  - Space usa la misma fórmula con más pasos (hasta 26) y, si se quiere, pasos por debajo de la base.
  * Con base 3 y escala 1,4: Radius = 3 4 6 8 12 16 (la escala de Radix) y Space = 3 4 6 8 12 16 23 32 44 62.
  */
 export const SCALE_DEFAULTS = {
