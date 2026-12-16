@@ -58,10 +58,28 @@ export async function importTypography(api: TypographyApi, tree: TokenTree) {
     v.setPluginData('editable', 'false')
   }
 
+  const styleResult = await generateTextStyles(api)
+  notes.push(...styleResult.notes)
+  return { created: created + styleResult.created, updated: updated + styleResult.updated, collections: [COLLECTION], notes }
+}
+
+/**
+ * Estilos de texto a partir de las variables que YA existen en la colección `Typography` (no usa la red).
+ * Fuente literal (Inter); tamaño, interlineado, espaciado y peso LIGADOS a las variables. Idempotente: no borra nada.
+ */
+export async function generateTextStyles(api: TypographyApi) {
+  const collections = await api.variables.getLocalVariableCollectionsAsync()
+  const col = collections.find((c) => c.name === COLLECTION)
+  if (!col) throw new Error('No existe la colección "Typography": pulsa antes "Importar tokens del repo".')
+  const modeId = col.modes[0].modeId
+  const byName = new Map<string, Variable>(
+    (await api.variables.getLocalVariablesAsync('FLOAT')).filter((v) => v.variableCollectionId === col.id).map((v) => [v.name, v]),
+  )
+  const notes: string[] = []
   // 2) Estilos de texto: fuente literal (Inter) y tamaño / interlineado / espaciado / peso LIGADOS a las variables.
   const defs = textStyleDefs()
   const missing = defs.flatMap((d) => [d.fontSize, d.lineHeight, d.letterSpacing, d.weight]).filter((n) => !byName.has(n))
-  if (missing.length) throw new Error(`Faltan variables de tipografía: ${[...new Set(missing)].slice(0, 8).join(', ')}`)
+  if (missing.length) throw new Error(`Faltan variables de tipografía: ${[...new Set(missing)].slice(0, 8).join(', ')}. Pulsa antes "Importar tokens del repo".`)
   await Promise.all(Object.values(WEIGHT_STYLES).map((style) => api.loadFontAsync({ family: FONT_FAMILY, style })))
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   let weightUnbound = false
@@ -75,7 +93,7 @@ export async function importTypography(api: TypographyApi, tree: TokenTree) {
       s.name = d.name
       styleCreated++
     }
-    const val = (n: string) => byName.get(n)!.valuesByMode[col.modes[0].modeId] as number
+    const val = (n: string) => byName.get(n)!.valuesByMode[modeId] as number
     s.fontName = { family: d.family, style: d.style }
     s.fontSize = val(d.fontSize)
     s.lineHeight = { unit: 'PIXELS', value: val(d.lineHeight) }
@@ -90,6 +108,6 @@ export async function importTypography(api: TypographyApi, tree: TokenTree) {
     }
   }
   if (weightUnbound) notes.push('El peso no se pudo ligar a una variable: queda fijo en cada estilo.')
-  notes.push(`Tipografía: ${vars.length} variables y ${defs.length} estilos de texto (${styleCreated} nuevos, ${styleUpdated} actualizados), solo ${FONT_FAMILY}.`)
-  return { created: created + styleCreated, updated: updated + styleUpdated, collections: [COLLECTION], notes }
+  notes.push(`Tipografía: ${defs.length} estilos de texto (${styleCreated} nuevos, ${styleUpdated} actualizados), solo ${FONT_FAMILY}.`)
+  return { created: styleCreated, updated: styleUpdated, total: defs.length, notes }
 }

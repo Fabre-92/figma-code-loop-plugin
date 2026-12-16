@@ -203,6 +203,13 @@ $('apply').onclick = () => send({ type: 'apply-scale', ...scaleInput() })
 /** "3 · [4] · 6": la base va entre corchetes. */
 const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join(' · ')
 
+// ------------------------------------------------------------------ estilos de texto
+// No usa la red: el código principal los crea a partir de las variables de la colección Typography.
+$('text-styles').onclick = () => {
+  show($('ts-out'), 'Generando estilos de texto…')
+  send({ type: 'generate-text-styles' })
+}
+
 // ------------------------------------------------------------------ generar componente
 // La UI hace la red (descarga el descriptor del repo); el código principal construye el componente.
 function renderRolesCollections(names: string[]) {
@@ -234,7 +241,7 @@ $('generate').onclick = async () => {
 // ------------------------------------------------------------------ mensajes del código principal
 interface MainMessage {
   type: string
-  created?: number; updated?: number; collections?: string[]; notes?: string[]
+  created?: number; updated?: number; total?: number; collections?: string[]; notes?: string[]
   scale?: ScaleDefaults; roles?: RoleDefault[]; rolesCollections?: string[]; name?: string; variants?: number; rolesCollection?: string
   radius?: number[]; space?: number[]; error?: string; leftover?: { Radius: string[]; Space: string[] }; message?: string
 }
@@ -277,6 +284,12 @@ window.onmessage = (e: MessageEvent) => {
     }
     case 'collections':
       renderRolesCollections(msg.rolesCollections!)
+      break
+    case 'text-styles-generated':
+      show($('ts-out'), `✓ ${msg.total} estilos de texto (${msg.created} nuevos, ${msg.updated} actualizados). Búscalos en una capa de texto → Typography → icono de estilos.${msg.notes!.length ? '\n' + msg.notes!.join('\n') : ''}`)
+      break
+    case 'text-styles-error':
+      show($('ts-out'), 'Error: ' + msg.message, true)
       break
     case 'component-generated':
       show($('gen-out'), `✓ ${msg.name} generado: ${msg.variants} variantes (variante × tamaño × rol), ligadas a «${msg.rolesCollection}», Space y Radius`)

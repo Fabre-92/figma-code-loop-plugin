@@ -2,7 +2,7 @@
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { generateComponentSet } from './component-gen'
 import { importRoleTokens } from './roles-import'
-import { importTypography } from './typography-import'
+import { generateTextStyles, importTypography } from './typography-import'
 import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 460, height: 900 })
@@ -99,6 +99,7 @@ type UiMessage =
   | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; roles: Role[] }
   | { type: 'get-defaults' }
   | { type: 'list-collections' }
+  | { type: 'generate-text-styles' }
   | { type: 'generate-component'; descriptor: unknown; rolesCollection: string; roles: string[] }
   | ({ type: 'calc-scale' } & MasterScaleInput)
   | ({ type: 'apply-scale' } & MasterScaleInput)
@@ -119,6 +120,14 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       // Colecciones de roles que existen en el documento (Roles, Roles Light, Roles Dark): el generador usa una.
       const cols = await figma.variables.getLocalVariableCollectionsAsync()
       figma.ui.postMessage({ type: 'collections', rolesCollections: cols.map((c) => c.name).filter((n) => /^Roles( |$)/.test(n)) })
+    } else if (msg.type === 'generate-text-styles') {
+      try {
+        const r = await generateTextStyles(figma)
+        figma.notify(`Estilos de texto: ${r.created} nuevos, ${r.updated} actualizados`)
+        figma.ui.postMessage({ type: 'text-styles-generated', ...r })
+      } catch (e) {
+        figma.ui.postMessage({ type: 'text-styles-error', message: e instanceof Error ? e.message : String(e) })
+      }
     } else if (msg.type === 'generate-component') {
       try {
         if (typeof msg.rolesCollection !== 'string' || !Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r === 'string'))
