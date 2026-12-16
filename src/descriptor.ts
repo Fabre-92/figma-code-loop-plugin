@@ -9,7 +9,8 @@ export interface SizeSpec {
   /** Sin `height` el componente se ajusta al contenido (como el Badge: lo dictan padding e interlineado). */
   height?: string
   paddingX: string; paddingY?: string; gap: string; radius: string // referencias a variables
-  fontSize: number; lineHeight: number // px fijos (aún no hay tokens de tipografía)
+  /** Nombre del estilo de texto de Figma (p. ej. "Text/2/Medium"): trae tamaño, interlineado, espaciado y peso ligados a variables. */
+  textStyle: string
 }
 /** `fill` y/o `stroke` (al menos uno): una variante outline solo tiene borde. */
 export interface VariantSpec { fill?: string; stroke?: string; text: string; states?: Record<string, StateSpec> }
@@ -43,7 +44,7 @@ export interface VariantPlan {
   height: VarRef | null; paddingX: VarRef; paddingY: VarRef | null; gap: VarRef; radius: VarRef
   fill: VarRef | null; stroke: VarRef | null; text: VarRef
   strokeWeight: number
-  fontSize: number; lineHeight: number
+  textStyle: string
 }
 
 const REF_RE = /^([A-Za-z]+):(.+)$/
@@ -94,8 +95,7 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
     if (!sp) { errs.push(`sizes["${s}"] no existe`); continue }
     for (const k of ['paddingX', 'gap', 'radius'] as const) checkRef(`sizes["${s}"].${k}`, sp[k], false)
     for (const k of ['height', 'paddingY'] as const) if (sp[k] !== undefined) checkRef(`sizes["${s}"].${k}`, sp[k], false) // opcionales
-    if (!isPosInt(sp.fontSize)) errs.push(`sizes["${s}"].fontSize debe ser un entero > 0`)
-    if (!isPosInt(sp.lineHeight)) errs.push(`sizes["${s}"].lineHeight debe ser un entero > 0`)
+    if (!isNonEmptyStr(sp.textStyle)) errs.push(`sizes["${s}"].textStyle es obligatorio (nombre del estilo de texto, p. ej. "Text/2/Medium")`)
   }
   for (const v of variantVals ?? []) {
     const vp = x.variants?.[v]
@@ -156,7 +156,7 @@ export function expandVariants(d: ComponentDescriptor, allRoles: readonly string
             gap: parseRef(s.gap), radius: parseRef(s.radius),
             fill: fill ? parseRef(fill, color) : null, stroke: stroke ? parseRef(stroke, color) : null, text: parseRef(o.text ?? v.text, color),
             strokeWeight: o.strokeWeight ?? d.strokeWeight ?? 1, strokeAlign: o.strokeAlign ?? 'INSIDE',
-            fontSize: s.fontSize, lineHeight: s.lineHeight,
+            textStyle: s.textStyle,
           })
         }
   return out

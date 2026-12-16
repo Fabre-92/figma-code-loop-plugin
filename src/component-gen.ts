@@ -3,7 +3,7 @@
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
 import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
 
-export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'loadFontAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
+export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'loadFontAsync' | 'getLocalTextStylesAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
 
 /** Marca en el component set para reconocerlo luego (regenerar, y en la Fase 3 relacionarlo con el código). */
 export const CODELOOP_KEY = 'codeloop-component'
@@ -40,6 +40,11 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if (missing.length)
     throw new Error(`Faltan ${missing.length} variables: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}. Importa los tokens y aplica la escala antes de generar.`)
   const get = (r: VarRef) => index.get(physical(r))!
+
+  // Estilos de texto: también todo o nada (se listan los que faltan antes de crear un solo nodo).
+  const textStyles = new Map((await api.getLocalTextStylesAsync()).map((st) => [st.name, st]))
+  const missingStyles = [...new Set(plans.map((p) => p.textStyle))].filter((n) => !textStyles.has(n))
+  if (missingStyles.length) throw new Error(`Faltan estilos de texto: ${missingStyles.join(', ')}. Pulsa antes "Generar estilos de texto".`)
 
   // 3) No se pisa un componente ya generado (podría tener instancias en uso): hay que borrarlo a mano.
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
@@ -83,8 +88,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     const text = api.createText()
     text.fontName = font
     text.characters = d.text.characters
-    text.fontSize = p.fontSize
-    text.lineHeight = { unit: 'PIXELS', value: p.lineHeight }
+    await text.setTextStyleIdAsync(textStyles.get(p.textStyle)!.id) // tamaño, interlineado, espaciado y peso ligados a variables
     text.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
     c.appendChild(text)
     components.push(c)
