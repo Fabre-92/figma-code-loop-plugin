@@ -1,0 +1,110 @@
+// Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
+// descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
+// Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
+import { expandVariants, requiredRefs, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
+
+export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'loadFontAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
+
+/** Marca en el component set para reconocerlo luego (regenerar, y en la Fase 3 relacionarlo con el código). */
+export const CODELOOP_KEY = 'codeloop-component'
+
+export interface GenerateResult { name: string; variants: number; roles: string[]; rolesCollection: string }
+
+interface Resolved { variable: Variable; value: number | null }
+
+const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
+const GRID_GAP = 16
+const GRID_PAD = 16
+const PLACEHOLDER_PAINT: SolidPaint = { type: 'SOLID', color: { r: 0, g: 0, b: 0 } }
+
+export async function generateComponentSet(api: FigmaApi, descriptor: unknown, rolesCollection: string, roles: readonly string[]): Promise<GenerateResult> {
+  validateDescriptor(descriptor)
+  const d = descriptor
+  const plans = expandVariants(d, roles)
+
+  // 1) Variables disponibles en el documento, indexadas por "Colección:nombre".
+  const collections = await api.variables.getLocalVariableCollectionsAsync()
+  const variables = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
+  const index = new Map<string, Resolved>()
+  for (const col of collections)
+    for (const v of variables) {
+      if (v.variableCollectionId !== col.id) continue
+      const raw = v.valuesByMode[col.modes[0].modeId]
+      index.set(`${col.name}:${v.name}`, { variable: v, value: typeof raw === 'number' ? raw : null })
+    }
+  const physical = (r: VarRef) => `${r.collection === ROLES_LOGICAL ? rolesCollection : r.collection}:${r.name}`
+
+  // 2) Todo o nada: si falta alguna variable, avisamos ANTES de crear un solo nodo.
+  const missing = requiredRefs(plans).map(physical).filter((k) => !index.has(k)).map((k) => k.replace(':', '/'))
+  if (missing.length)
+    throw new Error(`Faltan ${missing.length} variables: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}. Importa los tokens y aplica la escala antes de generar.`)
+  const get = (r: VarRef) => index.get(physical(r))!
+
+  // 3) No se pisa un componente ya generado (podría tener instancias en uso): hay que borrarlo a mano.
+  const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
+  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+
+  const font = { family: d.text.fontFamily, style: d.text.fontStyle }
+  await api.loadFontAsync(font)
+
+  // 4) Una variante = un componente con auto layout, todo ligado a variables.
+  const components: ComponentNode[] = []
+  for (const p of plans) {
+    const c = api.createComponent()
+    c.name = p.name
+    c.layoutMode = 'HORIZONTAL'
+    c.primaryAxisSizingMode = 'AUTO' // el ancho se ajusta al texto
+    c.counterAxisSizingMode = 'FIXED' // la altura la dicta la variable
+    c.primaryAxisAlignItems = 'CENTER'
+    c.counterAxisAlignItems = 'CENTER'
+
+    const height = get(p.height)
+    c.resizeWithoutConstraints(1, height.value ?? 32)
+    c.setBoundVariable('height', height.variable)
+    c.setBoundVariable('paddingLeft', get(p.paddingX).variable)
+    c.setBoundVariable('paddingRight', get(p.paddingX).variable)
+    c.setBoundVariable('itemSpacing', get(p.gap).variable)
+    for (const corner of CORNERS) c.setBoundVariable(corner, get(p.radius).variable)
+    c.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.fill).variable)]
+
+    const text = api.createText()
+    text.fontName = font
+    text.characters = d.text.characters
+    text.fontSize = p.fontSize
+    text.lineHeight = { unit: 'PIXELS', value: p.lineHeight }
+    text.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
+    c.appendChild(text)
+    components.push(c)
+  }
+
+  // 5) Unirlos: Figma crea las variant properties a partir de los nombres ("Variant=solid, Size=2, Color=primary").
+  const set = api.combineAsVariants(components, api.currentPage)
+  set.name = d.name
+  set.setPluginData(CODELOOP_KEY, d.name)
+
+  // 6) Cuadrícula: una columna por rol, una fila por variante × tamaño.
+  const cols = roles.length
+  const byName = new Map(set.children.map((ch) => [ch.name, ch as ComponentNode]))
+  const rows = Math.ceil(plans.length / cols)
+  const colW = Array.from({ length: cols }, () => 0)
+  const rowH = Array.from({ length: rows }, () => 0)
+  plans.forEach((p, i) => {
+    const c = byName.get(p.name)!
+    colW[i % cols] = Math.max(colW[i % cols], c.width)
+    rowH[Math.floor(i / cols)] = Math.max(rowH[Math.floor(i / cols)], c.height)
+  })
+  const xs = colW.map((_, j) => GRID_PAD + colW.slice(0, j).reduce((a, w) => a + w + GRID_GAP, 0))
+  const ys = rowH.map((_, i) => GRID_PAD + rowH.slice(0, i).reduce((a, h) => a + h + GRID_GAP, 0))
+  plans.forEach((p, i) => {
+    const c = byName.get(p.name)!
+    c.x = xs[i % cols]
+    c.y = ys[Math.floor(i / cols)]
+  })
+  set.resizeWithoutConstraints(
+    GRID_PAD * 2 + colW.reduce((a, w) => a + w, 0) + GRID_GAP * (cols - 1),
+    GRID_PAD * 2 + rowH.reduce((a, h) => a + h, 0) + GRID_GAP * (rows - 1),
+  )
+  api.viewport.scrollAndZoomIntoView([set])
+
+  return { name: d.name, variants: plans.length, roles: [...roles], rolesCollection }
+}

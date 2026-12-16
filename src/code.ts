@@ -1,9 +1,10 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
+import { generateComponentSet } from './component-gen'
 import { importRoleTokens } from './roles-import'
 import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
 
-figma.showUI(__html__, { width: 460, height: 820 })
+figma.showUI(__html__, { width: 460, height: 900 })
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
@@ -94,6 +95,8 @@ async function applyMasterScale(input: MasterScaleInput) {
 type UiMessage =
   | { type: 'import-tokens'; tokens: TokenTree; colorTheme: ColorTheme; roles: Role[] }
   | { type: 'get-defaults' }
+  | { type: 'list-collections' }
+  | { type: 'generate-component'; descriptor: unknown; rolesCollection: string; roles: string[] }
   | ({ type: 'calc-scale' } & MasterScaleInput)
   | ({ type: 'apply-scale' } & MasterScaleInput)
 
@@ -109,6 +112,20 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {
       figma.ui.postMessage({ type: 'defaults', scale: SCALE_DEFAULTS, roles: DEFAULT_ROLES })
+    } else if (msg.type === 'list-collections') {
+      // Colecciones de roles que existen en el documento (Roles, Roles Light, Roles Dark): el generador usa una.
+      const cols = await figma.variables.getLocalVariableCollectionsAsync()
+      figma.ui.postMessage({ type: 'collections', rolesCollections: cols.map((c) => c.name).filter((n) => /^Roles( |$)/.test(n)) })
+    } else if (msg.type === 'generate-component') {
+      try {
+        if (typeof msg.rolesCollection !== 'string' || !Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r === 'string'))
+          throw new Error('Petición de generación no válida')
+        const r = await generateComponentSet(figma, msg.descriptor, msg.rolesCollection, msg.roles)
+        figma.notify(`${r.name} generado: ${r.variants} variantes`)
+        figma.ui.postMessage({ type: 'component-generated', ...r })
+      } catch (e) {
+        figma.ui.postMessage({ type: 'component-error', message: e instanceof Error ? e.message : String(e) })
+      }
     } else if (msg.type === 'calc-scale') {
       // Vista previa: solo cálculo, no toca el documento.
       try {

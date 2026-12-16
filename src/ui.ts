@@ -2,6 +2,7 @@
 import { familyPalette, familiesOf, nearestFamily, normalizeHex, RADIUS_FULL, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
 
 const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
+const BUTTON_DESCRIPTOR = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/descriptors/button.json'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const show = (el: HTMLElement, text: string, isErr = false) => {
@@ -202,11 +203,38 @@ $('apply').onclick = () => send({ type: 'apply-scale', ...scaleInput() })
 /** "3 · [4] · 6": la base va entre corchetes. */
 const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join(' · ')
 
+// ------------------------------------------------------------------ generar componente
+// La UI hace la red (descarga el descriptor del repo); el código principal construye el componente.
+function renderRolesCollections(names: string[]) {
+  const sel = $<HTMLSelectElement>('roles-collection')
+  const prev = sel.value
+  sel.innerHTML = ''
+  for (const n of names) sel.add(new Option(n, n))
+  if (names.includes(prev)) sel.value = prev
+  else if (names.includes('Roles Light')) sel.value = 'Roles Light'
+  if (names.length === 0) sel.add(new Option('(importa los tokens primero)', ''))
+  $<HTMLButtonElement>('generate').disabled = names.length === 0
+}
+$('generate').onclick = async () => {
+  try {
+    const names = activeRoles().map((r) => r.name)
+    if (names.length === 0) throw new Error('Activa al menos un rol en "Roles de color"')
+    show($('gen-out'), 'Descargando el descriptor…')
+    const res = await fetch(BUTTON_DESCRIPTOR + '?t=' + Date.now(), { cache: 'no-store' })
+    if (!res.ok) throw new Error(`No pude descargar el descriptor (HTTP ${res.status})`)
+    const descriptor = await res.json()
+    show($('gen-out'), 'Generando en Figma…')
+    send({ type: 'generate-component', descriptor, rolesCollection: $<HTMLSelectElement>('roles-collection').value, roles: names })
+  } catch (e) {
+    show($('gen-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+  }
+}
+
 // ------------------------------------------------------------------ mensajes del código principal
 interface MainMessage {
   type: string
   created?: number; updated?: number; collections?: string[]; notes?: string[]
-  scale?: ScaleDefaults; roles?: RoleDefault[]
+  scale?: ScaleDefaults; roles?: RoleDefault[]; rolesCollections?: string[]; name?: string; variants?: number; rolesCollection?: string
   radius?: number[]; space?: number[]; error?: string; leftover?: { Radius: string[]; Space: string[] }; message?: string
 }
 
@@ -219,10 +247,12 @@ window.onmessage = (e: MessageEvent) => {
       defaultRoles = msg.roles!
       loadScaleDefaults()
       requestPreview()
+      send({ type: 'list-collections' })
       maybeRenderRows()
       break
     case 'import-result': {
       const notes = msg.notes!.length ? '\n\nℹ ' + msg.notes!.join('\nℹ ') : ''
+      send({ type: 'list-collections' }) // acaban de crearse las colecciones de roles
       show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections!.join(', ')}${notes}`)
       break
     }
@@ -244,6 +274,15 @@ window.onmessage = (e: MessageEvent) => {
       show($('preview'), `✓ Radius ${msg.radius!.join(' · ')} + full ${RADIUS_FULL}\n✓ Space  ${msg.space!.join(' · ')}${warn}`)
       break
     }
+    case 'collections':
+      renderRolesCollections(msg.rolesCollections!)
+      break
+    case 'component-generated':
+      show($('gen-out'), `✓ ${msg.name} generado: ${msg.variants} variantes (variante × tamaño × rol), ligadas a «${msg.rolesCollection}», Space y Radius`)
+      break
+    case 'component-error':
+      show($('gen-out'), 'Error: ' + msg.message, true)
+      break
     case 'error':
       show($('out'), 'Error: ' + msg.message, true)
       break
