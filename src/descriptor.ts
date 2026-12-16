@@ -12,7 +12,10 @@ export interface SizeSpec {
   fontSize: number; lineHeight: number // px fijos (aún no hay tokens de tipografía)
 }
 /** `fill` y/o `stroke` (al menos uno): una variante outline solo tiene borde. */
-export interface VariantSpec { fill?: string; stroke?: string; text: string }
+export interface VariantSpec { fill?: string; stroke?: string; text: string; states?: Record<string, StateSpec> }
+/** Qué cambia en un estado respecto al estado por defecto. Solo se escribe lo que cambia. */
+export type StrokeAlign = 'INSIDE' | 'OUTSIDE' | 'CENTER'
+export interface StateSpec { fill?: string; stroke?: string; text?: string; strokeWeight?: number; strokeAlign?: StrokeAlign }
 
 export interface ComponentDescriptor {
   name: string
@@ -20,7 +23,10 @@ export interface ComponentDescriptor {
   props: {
     variant: { values: string[]; default: string }
     size: { values: string[]; default: string }
-    color: { values: '@roles'; default: string }
+    /** Opcional: estados interactivos (default, hover, pressed, disabled, focus…). */
+    state?: { values: string[]; default: string }
+    /** `only` limita los roles que se generan para este componente (se cruzan con los roles activos). */
+    color: { values: '@roles'; default: string; only?: string[] }
   }
   text: { characters: string; fontFamily: string; fontStyle: string }
   /** Grosor del borde en px (Radix usa 1, hacia dentro). */
@@ -32,7 +38,8 @@ export interface ComponentDescriptor {
 /** Una variante concreta ya expandida: nombre de Figma, props y referencias resueltas por rol. */
 export interface VariantPlan {
   name: string // "Variant=solid, Size=2, Color=primary"
-  variant: string; size: string; color: string
+  variant: string; size: string; color: string; state: string | null
+  strokeAlign: StrokeAlign
   height: VarRef | null; paddingX: VarRef; paddingY: VarRef | null; gap: VarRef; radius: VarRef
   fill: VarRef | null; stroke: VarRef | null; text: VarRef
   strokeWeight: number
@@ -63,6 +70,13 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   const sizeVals = x.props?.size?.values
   if (!Array.isArray(variantVals) || variantVals.length === 0 || !variantVals.every(isNonEmptyStr)) errs.push('props.variant.values debe ser una lista de textos')
   if (!Array.isArray(sizeVals) || sizeVals.length === 0 || !sizeVals.every(isNonEmptyStr)) errs.push('props.size.values debe ser una lista de textos')
+  const stateVals = x.props?.state?.values
+  if (x.props?.state !== undefined) {
+    if (!Array.isArray(stateVals) || stateVals.length === 0 || !stateVals.every(isNonEmptyStr)) errs.push('props.state.values debe ser una lista de textos')
+    else if (!stateVals.includes(x.props.state.default)) errs.push('props.state.default no está en values')
+  }
+  const only = x.props?.color?.only
+  if (only !== undefined && (!Array.isArray(only) || only.length === 0 || !only.every(isNonEmptyStr))) errs.push('props.color.only debe ser una lista de roles')
   if (x.props?.color?.values !== '@roles') errs.push('props.color.values debe ser "@roles"')
   if (variantVals && x.props?.variant?.default && !variantVals.includes(x.props.variant.default)) errs.push('props.variant.default no está en values')
   if (sizeVals && x.props?.size?.default && !sizeVals.includes(x.props.size.default)) errs.push('props.size.default no está en values')
@@ -93,29 +107,58 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
       const ref = vp[k]
       if (isNonEmptyStr(ref) && !ref.startsWith(ROLES_LOGICAL + ':')) errs.push(`variants["${v}"].${k} debe apuntar a "${ROLES_LOGICAL}:{color}/…"`)
     }
+    // Cada estado que no es el de por defecto tiene que estar descrito en cada variante.
+    for (const st of Array.isArray(stateVals) ? stateVals : []) {
+      if (st === x.props?.state?.default) continue
+      const sp = vp.states?.[st]
+      if (!sp) { errs.push(`variants["${v}"].states["${st}"] no existe`); continue }
+      if (sp.fill === undefined && sp.stroke === undefined && sp.text === undefined) errs.push(`variants["${v}"].states["${st}"] no cambia nada (fill, stroke o text)`)
+      for (const k of ['fill', 'stroke', 'text'] as const) {
+        const ref = sp[k]
+        if (ref === undefined) continue
+        checkRef(`variants["${v}"].states["${st}"].${k}`, ref, true)
+        if (isNonEmptyStr(ref) && !ref.startsWith(ROLES_LOGICAL + ':')) errs.push(`variants["${v}"].states["${st}"].${k} debe apuntar a "${ROLES_LOGICAL}:…"`)
+      }
+      if (sp.strokeWeight !== undefined && !isPosInt(sp.strokeWeight)) errs.push(`variants["${v}"].states["${st}"].strokeWeight debe ser un entero > 0`)
+      if (sp.strokeAlign !== undefined && !['INSIDE', 'OUTSIDE', 'CENTER'].includes(sp.strokeAlign)) errs.push(`variants["${v}"].states["${st}"].strokeAlign no válido`)
+    }
   }
   if (errs.length) throw new Error('Descriptor no válido:\n- ' + errs.join('\n- '))
 }
 
-/** Expande variante × tamaño × rol. Orden: variante, tamaño, rol (como la matriz de la página de referencia). */
-export function expandVariants(d: ComponentDescriptor, roles: readonly string[]): VariantPlan[] {
+/** Roles que realmente se generan: los activos en el plugin, recortados por `props.color.only` si el descriptor lo pide. */
+export function rolesFor(d: ComponentDescriptor, roles: readonly string[]): string[] {
   if (roles.length === 0) throw new Error('No hay roles activos: activa al menos uno en "Roles de color"')
+  const only = d.props.color.only
+  const out = only ? roles.filter((r) => only.includes(r)) : [...roles]
+  if (out.length === 0) throw new Error(`${d.name} solo se genera para los roles ${only!.join(', ')} y ninguno está activo en "Roles de color"`)
+  return out
+}
+
+/** Expande variante × tamaño × estado × rol. Cada variante lleva ya sus referencias resueltas (estado aplicado). */
+export function expandVariants(d: ComponentDescriptor, allRoles: readonly string[]): VariantPlan[] {
+  const roles = rolesFor(d, allRoles)
+  const states = d.props.state?.values ?? [null]
   const out: VariantPlan[] = []
   for (const variant of d.props.variant.values)
     for (const size of d.props.size.values)
-      for (const color of roles) {
-        const s = d.sizes[size]
-        const v = d.variants[variant]
-        out.push({
-          name: `Variant=${variant}, Size=${size}, Color=${color}`,
-          variant, size, color,
-          height: s.height ? parseRef(s.height) : null, paddingX: parseRef(s.paddingX), paddingY: s.paddingY ? parseRef(s.paddingY) : null,
-          gap: parseRef(s.gap), radius: parseRef(s.radius),
-          fill: v.fill ? parseRef(v.fill, color) : null, stroke: v.stroke ? parseRef(v.stroke, color) : null, text: parseRef(v.text, color),
-          strokeWeight: d.strokeWeight ?? 1,
-          fontSize: s.fontSize, lineHeight: s.lineHeight,
-        })
-      }
+      for (const state of states)
+        for (const color of roles) {
+          const s = d.sizes[size]
+          const v = d.variants[variant]
+          const o: StateSpec = state && state !== d.props.state!.default ? v.states![state] : {}
+          const fill = o.fill ?? v.fill
+          const stroke = o.stroke ?? v.stroke
+          out.push({
+            name: `Variant=${variant}, Size=${size}, ` + (state ? `State=${state}, ` : '') + `Color=${color}`,
+            variant, size, color, state,
+            height: s.height ? parseRef(s.height) : null, paddingX: parseRef(s.paddingX), paddingY: s.paddingY ? parseRef(s.paddingY) : null,
+            gap: parseRef(s.gap), radius: parseRef(s.radius),
+            fill: fill ? parseRef(fill, color) : null, stroke: stroke ? parseRef(stroke, color) : null, text: parseRef(o.text ?? v.text, color),
+            strokeWeight: o.strokeWeight ?? d.strokeWeight ?? 1, strokeAlign: o.strokeAlign ?? 'INSIDE',
+            fontSize: s.fontSize, lineHeight: s.lineHeight,
+          })
+        }
   return out
 }
 

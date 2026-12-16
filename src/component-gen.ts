@@ -1,7 +1,7 @@
 // Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
 // descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
-import { expandVariants, requiredRefs, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
+import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
 
 export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'loadFontAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
 
@@ -21,6 +21,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)
+  roles = rolesFor(d, roles) // los que de verdad se generan (el descriptor puede limitarlos)
 
   // 1) Variables disponibles en el documento, indexadas por "Colección:nombre".
   const collections = await api.variables.getLocalVariableCollectionsAsync()
@@ -76,7 +77,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     if (p.stroke) {
       c.strokes = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.stroke).variable)]
       c.strokeWeight = p.strokeWeight
-      c.strokeAlign = 'INSIDE'
+      c.strokeAlign = p.strokeAlign
     }
 
     const text = api.createText()
@@ -95,7 +96,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   set.setPluginData(CODELOOP_KEY, d.name)
 
   // 6) Cuadrícula: una columna por rol, una fila por variante × tamaño.
-  const cols = roles.length
+  const cols = roles.length * (d.props.state?.values.length ?? 1) // estados y roles en columnas; variante × tamaño en filas
   const byName = new Map(set.children.map((ch) => [ch.name, ch as ComponentNode]))
   const rows = Math.ceil(plans.length / cols)
   const colW = Array.from({ length: cols }, () => 0)
