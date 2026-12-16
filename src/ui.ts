@@ -2,7 +2,7 @@
 import { familyPalette, familiesOf, nearestFamily, normalizeHex, RADIUS_FULL, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
 
 const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
-const BUTTON_DESCRIPTOR = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/descriptors/button.json'
+const DESCRIPTORS = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/descriptors/'
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const show = (el: HTMLElement, text: string, isErr = false) => {
@@ -220,8 +220,9 @@ $('generate').onclick = async () => {
     const names = activeRoles().map((r) => r.name)
     if (names.length === 0) throw new Error('Activa al menos un rol en "Roles de color"')
     show($('gen-out'), 'Descargando el descriptor…')
-    const res = await fetch(BUTTON_DESCRIPTOR + '?t=' + Date.now(), { cache: 'no-store' })
-    if (!res.ok) throw new Error(`No pude descargar el descriptor (HTTP ${res.status})`)
+    const file = $<HTMLSelectElement>('component').value // button | badge
+    const res = await fetch(`${DESCRIPTORS}${file}.json?t=${Date.now()}`, { cache: 'no-store' })
+    if (!res.ok) throw new Error(`No pude descargar el descriptor «${file}» (HTTP ${res.status})`)
     const descriptor = await res.json()
     show($('gen-out'), 'Generando en Figma…')
     send({ type: 'generate-component', descriptor, rolesCollection: $<HTMLSelectElement>('roles-collection').value, roles: names })

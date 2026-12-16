@@ -6,10 +6,13 @@
 export interface VarRef { collection: string; name: string }
 
 export interface SizeSpec {
-  height: string; paddingX: string; gap: string; radius: string // referencias a variables
+  /** Sin `height` el componente se ajusta al contenido (como el Badge: lo dictan padding e interlineado). */
+  height?: string
+  paddingX: string; paddingY?: string; gap: string; radius: string // referencias a variables
   fontSize: number; lineHeight: number // px fijos (aún no hay tokens de tipografía)
 }
-export interface VariantSpec { fill: string; text: string }
+/** `fill` y/o `stroke` (al menos uno): una variante outline solo tiene borde. */
+export interface VariantSpec { fill?: string; stroke?: string; text: string }
 
 export interface ComponentDescriptor {
   name: string
@@ -20,6 +23,8 @@ export interface ComponentDescriptor {
     color: { values: '@roles'; default: string }
   }
   text: { characters: string; fontFamily: string; fontStyle: string }
+  /** Grosor del borde en px (Radix usa 1, hacia dentro). */
+  strokeWeight?: number
   sizes: Record<string, SizeSpec>
   variants: Record<string, VariantSpec>
 }
@@ -28,8 +33,9 @@ export interface ComponentDescriptor {
 export interface VariantPlan {
   name: string // "Variant=solid, Size=2, Color=primary"
   variant: string; size: string; color: string
-  height: VarRef; paddingX: VarRef; gap: VarRef; radius: VarRef
-  fill: VarRef; text: VarRef
+  height: VarRef | null; paddingX: VarRef; paddingY: VarRef | null; gap: VarRef; radius: VarRef
+  fill: VarRef | null; stroke: VarRef | null; text: VarRef
+  strokeWeight: number
   fontSize: number; lineHeight: number
 }
 
@@ -62,6 +68,7 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   if (sizeVals && x.props?.size?.default && !sizeVals.includes(x.props.size.default)) errs.push('props.size.default no está en values')
   if (!isNonEmptyStr(x.props?.color?.default)) errs.push('props.color.default es obligatorio')
   const t = x.text
+  if (x.strokeWeight !== undefined && !isPosInt(x.strokeWeight)) errs.push('strokeWeight debe ser un entero > 0')
   if (!t || !isNonEmptyStr(t.characters) || !isNonEmptyStr(t.fontFamily) || !isNonEmptyStr(t.fontStyle)) errs.push('text necesita characters, fontFamily y fontStyle')
 
   const checkRef = (where: string, ref: unknown, allowColor: boolean) => {
@@ -71,16 +78,20 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   for (const s of sizeVals ?? []) {
     const sp = x.sizes?.[s]
     if (!sp) { errs.push(`sizes["${s}"] no existe`); continue }
-    for (const k of ['height', 'paddingX', 'gap', 'radius'] as const) checkRef(`sizes["${s}"].${k}`, sp[k], false)
+    for (const k of ['paddingX', 'gap', 'radius'] as const) checkRef(`sizes["${s}"].${k}`, sp[k], false)
+    for (const k of ['height', 'paddingY'] as const) if (sp[k] !== undefined) checkRef(`sizes["${s}"].${k}`, sp[k], false) // opcionales
     if (!isPosInt(sp.fontSize)) errs.push(`sizes["${s}"].fontSize debe ser un entero > 0`)
     if (!isPosInt(sp.lineHeight)) errs.push(`sizes["${s}"].lineHeight debe ser un entero > 0`)
   }
   for (const v of variantVals ?? []) {
     const vp = x.variants?.[v]
     if (!vp) { errs.push(`variants["${v}"] no existe`); continue }
-    for (const k of ['fill', 'text'] as const) {
+    if (vp.fill === undefined && vp.stroke === undefined) errs.push(`variants["${v}"] necesita al menos fill o stroke`)
+    for (const k of ['fill', 'stroke', 'text'] as const) {
+      if (k !== 'text' && vp[k] === undefined) continue // fill y stroke son opcionales
       checkRef(`variants["${v}"].${k}`, vp[k], true)
-      if (isNonEmptyStr(vp[k]) && !vp[k].startsWith(ROLES_LOGICAL + ':')) errs.push(`variants["${v}"].${k} debe apuntar a "${ROLES_LOGICAL}:{color}/…"`)
+      const ref = vp[k]
+      if (isNonEmptyStr(ref) && !ref.startsWith(ROLES_LOGICAL + ':')) errs.push(`variants["${v}"].${k} debe apuntar a "${ROLES_LOGICAL}:{color}/…"`)
     }
   }
   if (errs.length) throw new Error('Descriptor no válido:\n- ' + errs.join('\n- '))
@@ -98,8 +109,10 @@ export function expandVariants(d: ComponentDescriptor, roles: readonly string[])
         out.push({
           name: `Variant=${variant}, Size=${size}, Color=${color}`,
           variant, size, color,
-          height: parseRef(s.height), paddingX: parseRef(s.paddingX), gap: parseRef(s.gap), radius: parseRef(s.radius),
-          fill: parseRef(v.fill, color), text: parseRef(v.text, color),
+          height: s.height ? parseRef(s.height) : null, paddingX: parseRef(s.paddingX), paddingY: s.paddingY ? parseRef(s.paddingY) : null,
+          gap: parseRef(s.gap), radius: parseRef(s.radius),
+          fill: v.fill ? parseRef(v.fill, color) : null, stroke: v.stroke ? parseRef(v.stroke, color) : null, text: parseRef(v.text, color),
+          strokeWeight: d.strokeWeight ?? 1,
           fontSize: s.fontSize, lineHeight: s.lineHeight,
         })
       }
@@ -110,6 +123,6 @@ export function expandVariants(d: ComponentDescriptor, roles: readonly string[])
 export function requiredRefs(plans: readonly VariantPlan[]): VarRef[] {
   const seen = new Map<string, VarRef>()
   for (const p of plans)
-    for (const r of [p.height, p.paddingX, p.gap, p.radius, p.fill, p.text]) seen.set(`${r.collection}:${r.name}`, r)
+    for (const r of [p.height, p.paddingX, p.paddingY, p.gap, p.radius, p.fill, p.stroke, p.text]) if (r) seen.set(`${r.collection}:${r.name}`, r)
   return [...seen.values()]
 }

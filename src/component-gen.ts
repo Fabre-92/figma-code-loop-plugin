@@ -54,18 +54,30 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     c.name = p.name
     c.layoutMode = 'HORIZONTAL'
     c.primaryAxisSizingMode = 'AUTO' // el ancho se ajusta al texto
-    c.counterAxisSizingMode = 'FIXED' // la altura la dicta la variable
+    c.counterAxisSizingMode = p.height ? 'FIXED' : 'AUTO' // altura ligada a una variable, o ajustada al contenido
     c.primaryAxisAlignItems = 'CENTER'
     c.counterAxisAlignItems = 'CENTER'
 
-    const height = get(p.height)
-    c.resizeWithoutConstraints(1, height.value ?? 32)
-    c.setBoundVariable('height', height.variable)
+    if (p.height) {
+      const height = get(p.height)
+      c.resizeWithoutConstraints(1, height.value ?? 32)
+      c.setBoundVariable('height', height.variable)
+    }
     c.setBoundVariable('paddingLeft', get(p.paddingX).variable)
     c.setBoundVariable('paddingRight', get(p.paddingX).variable)
+    if (p.paddingY) {
+      c.setBoundVariable('paddingTop', get(p.paddingY).variable)
+      c.setBoundVariable('paddingBottom', get(p.paddingY).variable)
+    }
     c.setBoundVariable('itemSpacing', get(p.gap).variable)
     for (const corner of CORNERS) c.setBoundVariable(corner, get(p.radius).variable)
-    c.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.fill).variable)]
+    // Relleno y/o borde (el outline solo tiene borde); el borde va hacia dentro, como el inset de Radix.
+    c.fills = p.fill ? [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.fill).variable)] : []
+    if (p.stroke) {
+      c.strokes = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.stroke).variable)]
+      c.strokeWeight = p.strokeWeight
+      c.strokeAlign = 'INSIDE'
+    }
 
     const text = api.createText()
     text.fontName = font

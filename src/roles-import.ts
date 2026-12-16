@@ -5,12 +5,13 @@ import type { Role } from './tokens'
 
 /**
  * Pasos que expone cada rol: la escala sólida 1-12, la escala alfa a1-a12 (fondos translúcidos, p. ej. el
- * de la variante soft = a3) y `contrast` (el color del texto sobre el paso 9, variante solid).
+ * de la variante soft = a3) `contrast` (el color del texto sobre el paso 9, variante solid) y `surface` (fondo de la variante surface).
  */
 export const ROLE_STEPS: readonly string[] = [
   ...Array.from({ length: 12 }, (_, i) => String(i + 1)),
   ...Array.from({ length: 12 }, (_, i) => `a${i + 1}`),
   'contrast',
+  'surface', // fondo translúcido de la variante surface
 ]
 
 /** "Color" -> "Roles"; "Color Light" -> "Roles Light"; "Color Dark" -> "Roles Dark". */
@@ -49,7 +50,7 @@ export async function importRoleTokens(api: VariablesApi, roles: readonly Role[]
         const source = target.variables.get(`${role.family}/${step}`)
         if (!source)
           throw new Error(
-            `No existe ${role.family}/${step} en "${target.collection.name}" para el rol "${role.name}" (¿manifest antiguo sin alfa/contrast? regenera tokens.json)`,
+            `No existe ${role.family}/${step} en "${target.collection.name}" para el rol "${role.name}" (¿manifest antiguo sin alfa/contrast/surface? regenera tokens.json)`,
           )
         const varName = `${role.name}/${step}`
         let variable = existing.get(varName)
