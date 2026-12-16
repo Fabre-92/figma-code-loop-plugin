@@ -1,6 +1,8 @@
 // CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { generateComponentSet } from './component-gen'
+import { computeDiff } from './diff'
+import { readFigmaState } from './figma-state'
 import { importRoleTokens } from './roles-import'
 import { generateTextStyles, importTypography } from './typography-import'
 import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
@@ -100,6 +102,7 @@ type UiMessage =
   | { type: 'get-defaults' }
   | { type: 'list-collections' }
   | { type: 'generate-text-styles' }
+  | { type: 'diff-request'; tokens: TokenTree }
   | { type: 'generate-component'; descriptor: unknown; rolesCollection: string; roles: string[] }
   | ({ type: 'calc-scale' } & MasterScaleInput)
   | ({ type: 'apply-scale' } & MasterScaleInput)
@@ -120,6 +123,15 @@ figma.ui.onmessage = async (msg: UiMessage) => {
       // Colecciones de roles que existen en el documento (Roles, Roles Light, Roles Dark): el generador usa una.
       const cols = await figma.variables.getLocalVariableCollectionsAsync()
       figma.ui.postMessage({ type: 'collections', rolesCollections: cols.map((c) => c.name).filter((n) => /^Roles( |$)/.test(n)) })
+    } else if (msg.type === 'diff-request') {
+      // Solo lectura: no toca el documento. Compara lo editable de Figma con el manifest del repo.
+      try {
+        const { state, warnings } = await readFigmaState(figma, msg.tokens)
+        const d = computeDiff(msg.tokens, state)
+        figma.ui.postMessage({ type: 'diff-result', changes: d.changes, warnings: [...warnings, ...d.warnings], checked: d.checked })
+      } catch (e) {
+        figma.ui.postMessage({ type: 'diff-error', message: e instanceof Error ? e.message : String(e) })
+      }
     } else if (msg.type === 'generate-text-styles') {
       try {
         const r = await generateTextStyles(figma)

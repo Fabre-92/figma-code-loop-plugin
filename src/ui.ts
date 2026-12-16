@@ -1,5 +1,6 @@
 // UI del plugin (iframe): DOM y red. No toca `figma.*`; habla con el código principal por mensajes.
 import { familyPalette, familiesOf, nearestFamily, normalizeHex, RADIUS_FULL, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
+import type { Change as DiffChange } from './diff'
 
 const SOURCE = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/tokens/tokens.json'
 const DESCRIPTORS = 'https://raw.githubusercontent.com/Fabre-92/figma-code-loop-source/main/descriptors/'
@@ -203,6 +204,17 @@ $('apply').onclick = () => send({ type: 'apply-scale', ...scaleInput() })
 /** "3 · [4] · 6": la base va entre corchetes. */
 const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join(' · ')
 
+// ------------------------------------------------------------------ revisar cambios (Figma → código)
+// Solo lectura: baja el manifest del repo y el código principal compara lo editable con lo que hay en Figma.
+$('diff').onclick = async () => {
+  try {
+    show($('diff-out'), 'Descargando el manifest y leyendo Figma…')
+    send({ type: 'diff-request', tokens: await fetchManifest() })
+  } catch (e) {
+    show($('diff-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+  }
+}
+
 // ------------------------------------------------------------------ estilos de texto
 // No usa la red: el código principal los crea a partir de las variables de la colección Typography.
 $('text-styles').onclick = () => {
@@ -241,7 +253,7 @@ $('generate').onclick = async () => {
 // ------------------------------------------------------------------ mensajes del código principal
 interface MainMessage {
   type: string
-  created?: number; updated?: number; total?: number; collections?: string[]; notes?: string[]
+  created?: number; updated?: number; total?: number; changes?: DiffChange[]; warnings?: string[]; checked?: number; collections?: string[]; notes?: string[]
   scale?: ScaleDefaults; roles?: RoleDefault[]; rolesCollections?: string[]; name?: string; variants?: number; rolesCollection?: string
   radius?: number[]; space?: number[]; error?: string; leftover?: { Radius: string[]; Space: string[] }; message?: string
 }
@@ -284,6 +296,17 @@ window.onmessage = (e: MessageEvent) => {
     }
     case 'collections':
       renderRolesCollections(msg.rolesCollections!)
+      break
+    case 'diff-result': {
+      const ch = msg.changes!
+      const warn = msg.warnings!.length ? '\n\n⚠ ' + msg.warnings!.join('\n⚠ ') : ''
+      const head = ch.length === 0 ? `✓ Sin cambios: Figma coincide con el repo (${msg.checked} tokens editables comprobados)` : `${ch.length} cambio(s) en Figma respecto al repo (${msg.checked} comprobados):`
+      const lines = ch.map((c) => `• ${c.label}\n    → ${c.file}${c.cssVar ? ' · ' + c.cssVar : ''}`)
+      show($('diff-out'), [head, ...lines].join('\n') + warn)
+      break
+    }
+    case 'diff-error':
+      show($('diff-out'), 'Error: ' + msg.message, true)
       break
     case 'text-styles-generated':
       show($('ts-out'), `✓ ${msg.total} estilos de texto (${msg.created} nuevos, ${msg.updated} actualizados). Búscalos en una capa de texto → Typography → icono de estilos.${msg.notes!.length ? '\n' + msg.notes!.join('\n') : ''}`)
