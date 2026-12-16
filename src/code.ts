@@ -2,6 +2,7 @@
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { generateComponentSet } from './component-gen'
 import { importRoleTokens } from './roles-import'
+import { importTypography } from './typography-import'
 import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 460, height: 900 })
@@ -58,6 +59,8 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
   else updated++
   const collections = [...new Set([...flat.map((t) => t.collection), 'Radius'])]
 
+  const typography = await importTypography(figma, tree)
+
   // Primitivas: las familias que usan los roles. Después, los roles como alias de esas primitivas.
   const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), familiesOf(roles)), colorTheme)
   const rolesResult = await importRoleTokens(figma.variables, roles, color.targets)
@@ -65,10 +68,10 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
     ? `${roles.length} roles: ${roles.map((r) => `${r.name}→${r.family}`).join(', ')}`
     : 'Sin roles activos: solo se importaron los tokens numéricos.'
   return {
-    created: created + color.created + rolesResult.created,
-    updated: updated + color.updated + rolesResult.updated,
-    collections: [...collections, ...color.collections, ...rolesResult.collections],
-    notes: [summary, ...color.notes, ...rolesResult.notes],
+    created: created + typography.created + color.created + rolesResult.created,
+    updated: updated + typography.updated + color.updated + rolesResult.updated,
+    collections: [...collections, ...typography.collections, ...color.collections, ...rolesResult.collections],
+    notes: [summary, ...typography.notes, ...color.notes, ...rolesResult.notes],
   }
 }
 

@@ -57,10 +57,27 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
   }
   for (const [group, node] of Object.entries(tree)) {
     if (group === 'color') continue // los colores tienen modos: ver flattenColors
+    if (group === 'typography') continue // dos niveles (tipo → paso): ver flattenTypography
     if (group === 'roles') continue // rol -> familia (texto, no numérico): lo lee el generador de componentes, no este aplanado
     if (isLeaf(node)) push(capitalize(group), group, node)
     else for (const [name, leaf] of Object.entries(node as Record<string, Leaf>)) push(capitalize(group), name, leaf)
   }
+  return out
+}
+
+export interface TypographyVar { name: string; value: number; cssVar?: string }
+
+/** Tipografía → variables numéricas de la colección `Typography`. El espaciado pasa de em a % (así lo usa Figma). */
+export function flattenTypography(tree: TokenTree): TypographyVar[] {
+  const t = (tree as Record<string, unknown>).typography as Record<string, Record<string, Leaf>> | undefined
+  if (!t) return []
+  const names: Record<string, string> = { fontSize: 'font-size', lineHeight: 'line-height', headingLineHeight: 'heading-line-height', letterSpacing: 'letter-spacing', fontWeight: 'font-weight' }
+  const out: TypographyVar[] = []
+  for (const [group, prefix] of Object.entries(names))
+    for (const [step, leaf] of Object.entries(t[group] ?? {})) {
+      const raw = toNumber(leaf.$value, `typography/${group}/${step}`)
+      out.push({ name: `${prefix}/${step}`, value: group === 'letterSpacing' ? Math.round(raw * 100 * 10000) / 10000 : raw, cssVar: leaf.$extensions?.codeloop?.cssVar })
+    }
   return out
 }
 
