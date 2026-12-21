@@ -8,6 +8,8 @@ export interface FigmaState {
   numbers: Record<string, number>
   /** rol → familia a la que apunta su alias (null si el valor ya no es un alias). */
   roles: Record<string, string | null>
+  /** Nombre de la colección de la que se leyeron los roles (no está si no había ninguna). */
+  rolesCollection?: string
 }
 
 export interface Change {
@@ -57,6 +59,11 @@ export function computeDiff(tree: TokenTree, state: FigmaState): DiffResult {
       changes.push({ kind: 'role-added', path: `roles.${role}`, file: 'tokens/roles.json', from: null, to: family, label: `rol nuevo «${role}» → ${family}` })
     else if (repo !== family)
       changes.push({ kind: 'role-family', path: `roles.${role}`, file: 'tokens/roles.json', from: repo, to: family, label: `rol «${role}»: ${repo} → ${family}` })
+  }
+  // Un rol del repo que no está en Figma no es un cambio (puede estar simplemente sin importar), pero se avisa.
+  if (state.rolesCollection) {
+    const absent = Object.keys(repoRoles).filter((r) => !(r in state.roles))
+    if (absent.length) warnings.push(`En «${state.rolesCollection}» faltan roles del repo: ${absent.join(', ')} (no se comparan; importa los tokens para crearlos)`)
   }
   return { changes, warnings, checked }
 }

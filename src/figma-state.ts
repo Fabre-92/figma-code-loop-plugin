@@ -43,5 +43,5 @@ export async function readFigmaState(api: StateApi, tree: TokenTree): Promise<{ 
       roles[m[1]] = [...families][0]
     }
   } else warnings.push('No hay colección de roles en Figma: se omiten los roles')
-  return { state: { numbers, roles }, warnings }
+  return { state: { numbers, roles, rolesCollection: rolesCol?.name }, warnings }
 }
