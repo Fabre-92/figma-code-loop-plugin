@@ -209,9 +209,37 @@ const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i 
 $('diff').onclick = async () => {
   try {
     show($('diff-out'), 'Descargando el manifest y leyendo Figma…')
+    pending = []
+    $<HTMLButtonElement>('patch').disabled = true
     send({ type: 'diff-request', tokens: await fetchManifest() })
   } catch (e) {
     show($('diff-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+  }
+}
+
+// ------------------------------------------------------------------ preparar el parche (servicio local)
+// El servicio (npm run server) pide el parche a Claude y lo verifica. Devuelve una propuesta: no escribe nada.
+const SERVICE = 'http://localhost:3000/patch'
+let pending: DiffChange[] = []
+$('patch').onclick = async () => {
+  const button = $<HTMLButtonElement>('patch')
+  button.disabled = true
+  show($('patch-out'), 'Preparando el parche…')
+  try {
+    let res: Response
+    try {
+      res = await fetch(SERVICE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ changes: pending }) })
+    } catch {
+      throw new Error('No hay servicio en localhost:3000. Arráncalo en una terminal: npm run server (o npm run server:mock)')
+    }
+    const body = (await res.json()) as { error?: string; mode?: string; summary?: string; files?: { file: string; diff: string }[] }
+    if (!res.ok || body.error) throw new Error(body.error ?? 'El servicio respondió ' + res.status)
+    const files = body.files!.map((f) => `── ${f.file}\n${f.diff}`)
+    show($('patch-out'), [`✓ Parche verificado (${body.mode}). Todavía no se ha escrito nada.`, body.summary, ...files].join('\n\n'))
+  } catch (e) {
+    show($('patch-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+  } finally {
+    button.disabled = pending.length === 0
   }
 }
 
@@ -299,6 +327,9 @@ window.onmessage = (e: MessageEvent) => {
       break
     case 'diff-result': {
       const ch = msg.changes!
+      pending = ch
+      $<HTMLButtonElement>('patch').disabled = ch.length === 0
+      show($('patch-out'), ch.length ? '(pulsa el botón para ver el cambio en el código)' : '(no hay nada que preparar)')
       const warn = msg.warnings!.length ? '\n\n⚠ ' + msg.warnings!.join('\n⚠ ') : ''
       const head = ch.length === 0 ? `✓ Sin cambios: Figma coincide con el repo (${msg.checked} tokens editables comprobados)` : `${ch.length} cambio(s) en Figma respecto al repo (${msg.checked} comprobados):`
       const lines = ch.map((c) => `• ${c.label}\n    → ${c.file}${c.cssVar ? ' · ' + c.cssVar : ''}`)
@@ -309,7 +340,7 @@ window.onmessage = (e: MessageEvent) => {
       show($('diff-out'), 'Error: ' + msg.message, true)
       break
     case 'text-styles-generated':
-      show($('ts-out'), `✓ ${msg.total} estilos de texto (${msg.created} nuevos, ${msg.updated} actualizados). Búscalos en una capa de texto → Typography → icono de estilos.${msg.notes!.length ? '\n' + msg.notes!.join('\n') : ''}`)
+      show($('ts-out'), `✓ ${msg.total} estilos de texto (${msg.created} nuevos, ${msg.updated} actualizados). Búscalos en una capa de texto → Typography → icono de estilos.${msg.notes!.filter((n) => !n.startsWith('Tipografía:')).map((n) => '\n' + n).join('')}`)
       break
     case 'text-styles-error':
       show($('ts-out'), 'Error: ' + msg.message, true)
