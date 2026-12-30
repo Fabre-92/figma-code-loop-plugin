@@ -33,3 +33,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Text y Heading:** component sets de solo texto (`size 1–9 × weight × color`, 54 variantes) con su estilo de texto, el color ligado al rol (`neutral` → paso 12, `primary` → `a11`) y una propiedad `Text` editable.
 
 **Text Field:** `surface`/`soft` × tamaños 1–3 × `default`/`filled`/`focus`/`disabled` × neutral/primary (48 variantes), ancho 240 px y propiedades de texto `Placeholder` y `Value`.
+
+**Text Area:** como Text Field pero multilínea, con alto fijo 48/64/80 px según el tamaño (48 variantes).

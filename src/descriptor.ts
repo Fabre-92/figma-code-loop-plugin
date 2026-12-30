@@ -8,6 +8,8 @@ export interface VarRef { collection: string; name: string }
 export interface SizeSpec {
   /** Sin `height` el componente se ajusta al contenido (como el Badge: lo dictan padding e interlineado). */
   height?: string
+  /** Alto fijo en px, sin variable (Text Area: la escala Space no tiene esos pasos). */
+  heightPx?: number
   paddingX: string; paddingY?: string; gap: string; radius: string // referencias a variables
   /** Nombre del estilo de texto de Figma (p. ej. "Text/2/Medium"): trae tamaño, interlineado, espaciado y peso ligados a variables. */
   textStyle: string
@@ -33,6 +35,8 @@ export interface ComponentDescriptor {
   text: { characters: string; fontFamily: string; fontStyle: string; property?: string; byState?: Record<string, { characters: string; property: string }> }
   /** Ancho fijo en px (campos de formulario): el texto queda a la izquierda. Sin él, se ajusta al contenido. */
   width?: number
+  /** Varias líneas: el texto arriba, ocupando el ancho y con salto de línea. */
+  multiline?: boolean
   /** Grosor del borde en px (Radix usa 1, hacia dentro). */
   strokeWeight?: number
   sizes: Record<string, SizeSpec>
@@ -101,6 +105,7 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
     if (!sp) { errs.push(`sizes["${s}"] no existe`); continue }
     for (const k of ['paddingX', 'gap', 'radius'] as const) checkRef(`sizes["${s}"].${k}`, sp[k], false)
     for (const k of ['height', 'paddingY'] as const) if (sp[k] !== undefined) checkRef(`sizes["${s}"].${k}`, sp[k], false) // opcionales
+    if (sp.heightPx !== undefined && !isPosInt(sp.heightPx)) errs.push(`sizes["${s}"].heightPx debe ser un entero > 0`)
     if (!isNonEmptyStr(sp.textStyle)) errs.push(`sizes["${s}"].textStyle es obligatorio (nombre del estilo de texto, p. ej. "Text/2/Medium")`)
   }
   for (const v of variantVals ?? []) {

@@ -63,15 +63,16 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     c.name = p.name
     c.layoutMode = 'HORIZONTAL'
     c.primaryAxisSizingMode = d.width ? 'FIXED' : 'AUTO' // ancho fijo, o ajustado al texto
-    c.counterAxisSizingMode = p.height ? 'FIXED' : 'AUTO' // altura ligada a una variable, o ajustada al contenido
+    const heightPx = d.sizes[p.size].heightPx
+    c.counterAxisSizingMode = p.height || heightPx ? 'FIXED' : 'AUTO' // altura ligada a una variable, fija, o ajustada al contenido
     c.primaryAxisAlignItems = d.width ? 'MIN' : 'CENTER'
-    c.counterAxisAlignItems = 'CENTER'
+    c.counterAxisAlignItems = d.multiline ? 'MIN' : 'CENTER'
 
     if (p.height) {
       const height = get(p.height)
       c.resizeWithoutConstraints(d.width ?? 1, height.value ?? 32)
       c.setBoundVariable('height', height.variable)
-    }
+    } else if (heightPx) c.resizeWithoutConstraints(d.width ?? c.width, heightPx)
     c.setBoundVariable('paddingLeft', get(p.paddingX).variable)
     c.setBoundVariable('paddingRight', get(p.paddingX).variable)
     if (p.paddingY) {
@@ -95,6 +96,10 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     await text.setTextStyleIdAsync(textStyles.get(p.textStyle)!.id) // tamaño, interlineado, espaciado y peso ligados a variables
     text.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
     c.appendChild(text)
+    if (d.multiline) {
+      text.layoutSizingHorizontal = 'FILL' // solo se puede tras meterlo en el auto layout
+      text.textAutoResize = 'HEIGHT'
+    }
     if (content.property) bound.push({ text, property: content.property, characters: content.characters })
     components.push(c)
   }
