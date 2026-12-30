@@ -4,6 +4,7 @@
 import { generateCardComponent } from './card-gen'
 import { generateCheckComponent } from './check-gen'
 import { generateChipComponent } from './chip-gen'
+import { generateAvatarComponent, generateSpinnerComponent } from './display-gen'
 import { generateSegmentedComponent } from './segmented-gen'
 import { generateSliderComponent } from './slider-gen'
 import { generateSeparatorComponent, generateSurfaceComponent } from './surface-gen'
@@ -33,6 +34,8 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'chip') return generateChipComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'surface') return generateSurfaceComponent(api, descriptor, rolesCollection)
   if ((descriptor as { kind?: string } | null)?.kind === 'separator') return generateSeparatorComponent(api, descriptor, rolesCollection, roles)
+  if ((descriptor as { kind?: string } | null)?.kind === 'avatar') return generateAvatarComponent(api, descriptor, rolesCollection, roles)
+  if ((descriptor as { kind?: string } | null)?.kind === 'spinner') return generateSpinnerComponent(api, descriptor, rolesCollection)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)

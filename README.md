@@ -55,3 +55,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Code** (`solid`/`soft`/`outline`/`ghost` × 1–3 × neutral/primary = 24, Roboto Mono) y **Kbd** (`soft`/`surface` × 1–3 = 6, neutro).
 
 **Card** (`surface`/`ghost` × 1–3 = 6, 280 px, `Title` y `Description`) y **Separator** (`horizontal`/`vertical` × 1–3 × neutral/primary = 12).
+
+**Avatar** (`solid`/`soft` × 1–3 × neutral/primary = 12, iniciales editables) y **Spinner** (1–3 = 3, estático).

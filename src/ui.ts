@@ -304,7 +304,7 @@ $('generate').onclick = async () => {
     const names = activeRoles().map((r) => r.name)
     if (names.length === 0) throw new Error('Activa al menos un rol en "Roles de color"')
     show($('gen-out'), 'Descargando el descriptor…')
-    const file = $<HTMLSelectElement>('component').value // button | badge | text | heading | text-field | text-area | checkbox | radio | switch | select | slider | segmented-control | checkbox-card | radio-card | icon-button | callout | code | kbd | card | separator
+    const file = $<HTMLSelectElement>('component').value // button | badge | text | heading | text-field | text-area | checkbox | radio | switch | select | slider | segmented-control | checkbox-card | radio-card | icon-button | callout | code | kbd | card | separator | avatar | spinner
     const res = await fetch(`${DESCRIPTORS}${file}.json?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) throw new Error(`No pude descargar el descriptor «${file}» (HTTP ${res.status})`)
     const descriptor = await res.json()
