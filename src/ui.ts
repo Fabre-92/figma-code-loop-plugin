@@ -289,6 +289,45 @@ $('text-styles').onclick = () => {
 
 // ------------------------------------------------------------------ generar componente
 // La UI hace la red (descarga el descriptor del repo); el código principal construye el componente.
+// Un descriptor por componente en el repo de código: [archivo, nombre visible].
+const COMPONENTS = [
+  ['button', 'Button'], ['icon-button', 'Icon Button'], ['badge', 'Badge'],
+  ['text', 'Text'], ['heading', 'Heading'], ['code', 'Code'],
+  ['kbd', 'Kbd'], ['callout', 'Callout'], ['card', 'Card'],
+  ['text-field', 'Text Field'], ['text-area', 'Text Area'], ['select', 'Select'],
+  ['checkbox', 'Checkbox'], ['radio', 'Radio'], ['switch', 'Switch'],
+  ['checkbox-card', 'Checkbox Card'], ['radio-card', 'Radio Card'], ['segmented-control', 'Segmented Control'],
+  ['slider', 'Slider'], ['separator', 'Separator'], ['avatar', 'Avatar'],
+  ['spinner', 'Spinner'],
+] as const
+let generating = false
+let hasRoles = false
+/** Resuelve cuando el código principal responde a la petición en curso. */
+let onGenerated: ((result: { ok: boolean; text: string }) => void) | null = null
+
+const boxes = () => [...$('components').querySelectorAll('input')] as HTMLInputElement[]
+function refreshPick() {
+  const n = boxes().filter((b) => b.checked).length
+  $('pick-count').textContent = `${n} seleccionado(s)`
+  $<HTMLButtonElement>('generate').disabled = generating || !hasRoles || n === 0
+}
+for (const [file, name] of COMPONENTS) {
+  const label = document.createElement('label')
+  label.className = 'opt'
+  const box = document.createElement('input')
+  box.type = 'checkbox'
+  box.value = file
+  box.onchange = refreshPick
+  label.append(box, name)
+  $('components').append(label)
+}
+for (const [id, checked] of [['pick-all', true], ['pick-none', false]] as const)
+  $(id).onclick = () => {
+    for (const b of boxes()) b.checked = checked
+    refreshPick()
+  }
+refreshPick()
+
 function renderRolesCollections(names: string[]) {
   const sel = $<HTMLSelectElement>('roles-collection')
   const prev = sel.value
@@ -297,22 +336,41 @@ function renderRolesCollections(names: string[]) {
   if (names.includes(prev)) sel.value = prev
   else if (names.includes('Roles Light')) sel.value = 'Roles Light'
   if (names.length === 0) sel.add(new Option('(importa los tokens primero)', ''))
-  $<HTMLButtonElement>('generate').disabled = names.length === 0
+  hasRoles = names.length > 0
+  refreshPick()
 }
+// Se generan de uno en uno: si uno falla (p. ej. ya existe), se anota y se sigue con el siguiente.
 $('generate').onclick = async () => {
-  try {
-    const names = activeRoles().map((r) => r.name)
-    if (names.length === 0) throw new Error('Activa al menos un rol en "Roles de color"')
-    show($('gen-out'), 'Descargando el descriptor…')
-    const file = $<HTMLSelectElement>('component').value // button | badge | text | heading | text-field | text-area | checkbox | radio | switch | select | slider | segmented-control | checkbox-card | radio-card | icon-button | callout | code | kbd | card | separator | avatar | spinner
-    const res = await fetch(`${DESCRIPTORS}${file}.json?t=${Date.now()}`, { cache: 'no-store' })
-    if (!res.ok) throw new Error(`No pude descargar el descriptor «${file}» (HTTP ${res.status})`)
-    const descriptor = await res.json()
-    show($('gen-out'), 'Generando en Figma…')
-    send({ type: 'generate-component', descriptor, rolesCollection: $<HTMLSelectElement>('roles-collection').value, roles: names })
-  } catch (e) {
-    show($('gen-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+  const picked = boxes().filter((b) => b.checked).map((b) => b.value)
+  const roles = activeRoles().map((r) => r.name)
+  if (roles.length === 0) return show($('gen-out'), 'Error: activa al menos un rol en "Roles de color"', true)
+  const rolesCollection = $<HTMLSelectElement>('roles-collection').value
+  const lines: string[] = []
+  let failed = 0
+  generating = true
+  refreshPick()
+  for (const [i, file] of picked.entries()) {
+    const name = COMPONENTS.find((c) => c[0] === file)![1]
+    show($('gen-out'), [...lines, `Generando ${name} (${i + 1} de ${picked.length})…`].join('\n'))
+    let result: { ok: boolean; text: string }
+    try {
+      const res = await fetch(`${DESCRIPTORS}${file}.json?t=${Date.now()}`, { cache: 'no-store' })
+      if (!res.ok) throw new Error(`No pude descargar el descriptor (HTTP ${res.status})`)
+      const descriptor = await res.json()
+      result = await new Promise((resolve) => {
+        onGenerated = resolve
+        send({ type: 'generate-component', descriptor, rolesCollection, roles })
+      })
+    } catch (e) {
+      result = { ok: false, text: e instanceof Error ? e.message : String(e) }
+    }
+    if (!result.ok) failed++
+    lines.push(`${result.ok ? '✓' : '✗'} ${name}: ${result.text}`)
   }
+  onGenerated = null
+  generating = false
+  refreshPick()
+  show($('gen-out'), [...lines, '', `${picked.length - failed} generado(s), ${failed} con error. Ligados a «${rolesCollection}».`].join('\n'), failed > 0)
 }
 
 // ------------------------------------------------------------------ mensajes del código principal
@@ -383,10 +441,10 @@ window.onmessage = (e: MessageEvent) => {
       show($('ts-out'), 'Error: ' + msg.message, true)
       break
     case 'component-generated':
-      show($('gen-out'), `✓ ${msg.name} generado: ${msg.variants} variantes, ligadas a «${msg.rolesCollection}»`)
+      onGenerated?.({ ok: true, text: `${msg.variants} variantes` })
       break
     case 'component-error':
-      show($('gen-out'), 'Error: ' + msg.message, true)
+      onGenerated?.({ ok: false, text: msg.message ?? 'error' })
       break
     case 'error':
       show($('out'), 'Error: ' + msg.message, true)
