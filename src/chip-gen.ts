@@ -1,12 +1,12 @@
-// Texto en caja (Code y Kbd): variant × size (× color). La caja se ajusta al texto, que es editable.
-// Code usa una fuente monoespaciada con tamaño fijo; Kbd usa los estilos de texto de Inter.
+// Boxed text (Code and Kbd): variant × size (× color). The box hugs the text, which is editable.
+// Code uses a monospace font with a fixed size; Kbd uses the Inter text styles.
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
 export interface ChipDescriptor {
   name: string
   kind: 'chip'
-  /** Sin `color`, el componente es solo neutro. */
+  /** Without `color`, the component is neutral only. */
   props: { variant: { values: string[] }; size: { values: string[] }; color?: { only?: string[] } }
   text: { characters: string; fontFamily: string }
   sizes: Record<string, { paddingX: string; paddingY: string; radius: string; fontStyle: string; textStyle?: string; fontSize?: number }>
@@ -18,7 +18,7 @@ const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomR
 export function expandChips(d: ChipDescriptor, activeRoles: readonly string[]) {
   const p = d?.props
   if (!d?.name || !d.text?.characters || !d.text.fontFamily || !p?.variant?.values?.length || !p.size?.values?.length)
-    throw new Error('Descriptor no válido: faltan name, text o props')
+    throw new Error('Invalid descriptor: name, text or props are missing')
   const roles = p.color ? rolesFor(d as unknown as ComponentDescriptor, activeRoles) : ['neutral']
   const plans = []
   for (const variant of p.variant.values)
@@ -26,7 +26,7 @@ export function expandChips(d: ChipDescriptor, activeRoles: readonly string[]) {
       for (const role of roles) {
         const v = d.variants[variant]
         const s = d.sizes[size]
-        if (!v?.text || !s) throw new Error(`Descriptor de ${d.name}: falta variants.${variant} o sizes.${size}`)
+        if (!v?.text || !s) throw new Error(`${d.name} descriptor: variants.${variant} or sizes.${size} is missing`)
         const color = (r?: string) => (r ? parseRef(r, role).name : null)
         plans.push({
           name: `Variant=${variant}, Size=${size}` + (p.color ? `, Color=${role}` : ''),
@@ -42,7 +42,7 @@ export async function generateChipComponent(api: FigmaApi, descriptor: unknown, 
   const d = descriptor as ChipDescriptor
   const { roles, plans } = expandChips(d, activeRoles)
 
-  // Todo o nada: variables, estilos y fuente se comprueban ANTES de crear un solo nodo.
+  // All or nothing: variables, styles and font are checked BEFORE creating a single node.
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
   const index = new Map<string, Variable>()
@@ -53,12 +53,12 @@ export async function generateChipComponent(api: FigmaApi, descriptor: unknown, 
     ...[p.fill, p.stroke, p.text].filter((n): n is string => !!n).map(colorKey),
   ])
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.map((p) => p.textStyle))].filter((n): n is string => !!n && !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
-  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${d.name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
   for (const style of new Set(plans.map((p) => p.fontStyle))) await api.loadFontAsync({ family: d.text.fontFamily, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(colorKey(n))!)
@@ -99,7 +99,7 @@ export async function generateChipComponent(api: FigmaApi, descriptor: unknown, 
   set.setPluginData(CODELOOP_KEY, d.name)
   const key = set.addComponentProperty('Text', 'TEXT', d.text.characters)
   for (const t of texts) t.componentPropertyReferences = { characters: key }
-  layoutGrid(set, plans.map((p) => p.name), d.props.size.values.length * roles.length) // una fila por variante
+  layoutGrid(set, plans.map((p) => p.name), d.props.size.values.length * roles.length) // one row per variant
   api.viewport.scrollAndZoomIntoView([set])
   return { name: d.name, variants: plans.length, roles, rolesCollection }
 }

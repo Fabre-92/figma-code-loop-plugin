@@ -1,17 +1,17 @@
-// Variables de rol: "primary/9" es un ALIAS de "indigo/9". Cambiar de tono = repuntar el alias.
-// Recibe la API de Variables por parámetro para poder probarse en Node con una Figma simulada.
+// Role variables: "primary/9" is an ALIAS of "indigo/9". Changing hue = repointing the alias.
+// Takes the Variables API as a parameter so it can be tested in Node with a fake Figma.
 import type { ColorTarget, VariablesApi } from './color-import'
 import type { Role } from './tokens'
 
 /**
- * Pasos que expone cada rol: la escala sólida 1-12, la escala alfa a1-a12 (fondos translúcidos, p. ej. el
- * de la variante soft = a3) `contrast` (el color del texto sobre el paso 9, variante solid) y `surface` (fondo de la variante surface).
+ * Steps each role exposes: the solid scale 1-12, the alpha scale a1-a12 (translucent backgrounds, e.g.
+ * the soft variant = a3), `contrast` (text color on step 9, solid variant) and `surface` (surface variant background).
  */
 export const ROLE_STEPS: readonly string[] = [
   ...Array.from({ length: 12 }, (_, i) => String(i + 1)),
   ...Array.from({ length: 12 }, (_, i) => `a${i + 1}`),
   'contrast',
-  'surface', // fondo translúcido de la variante surface
+  'surface', // translucent background of the surface variant
 ]
 
 /** "Color" -> "Roles"; "Color Light" -> "Roles Light"; "Color Dark" -> "Roles Dark". */
@@ -20,10 +20,10 @@ const rolesCollectionName = (colorCollection: string) => (colorCollection === 'C
 export interface RoleImportResult { created: number; updated: number; collections: string[]; notes: string[] }
 
 /**
- * Por cada colección de color importada hay una de roles que la sigue:
- *   "Color" (modos Light/Dark)  -> "Roles"        (un modo: el tema lo da la colección Color)
+ * For each imported color collection there is a roles collection that follows it:
+ *   "Color" (Light/Dark modes)   -> "Roles"        (one mode: the Color collection sets the theme)
  *   "Color Light" / "Color Dark" -> "Roles Light" / "Roles Dark"
- * Idempotente. No borra roles antiguos: avisa de los que quedan sin usar.
+ * Idempotent. Does not delete old roles: reports the ones left unused.
  */
 export async function importRoleTokens(api: VariablesApi, roles: readonly Role[], targets: ColorTarget[]): Promise<RoleImportResult> {
   const result: RoleImportResult = { created: 0, updated: 0, collections: [], notes: [] }
@@ -50,7 +50,7 @@ export async function importRoleTokens(api: VariablesApi, roles: readonly Role[]
         const source = target.variables.get(`${role.family}/${step}`)
         if (!source)
           throw new Error(
-            `No existe ${role.family}/${step} en "${target.collection.name}" para el rol "${role.name}" (¿manifest antiguo sin alfa/contrast/surface? regenera tokens.json)`,
+            `${role.family}/${step} does not exist in "${target.collection.name}" for role "${role.name}" (old manifest without alpha/contrast/surface? regenerate tokens.json)`,
           )
         const varName = `${role.name}/${step}`
         let variable = existing.get(varName)
@@ -60,7 +60,7 @@ export async function importRoleTokens(api: VariablesApi, roles: readonly Role[]
           result.created++
         }
         variable.setValueForMode(modeId, api.createVariableAlias(source))
-        // Vínculo con el código (Fase 3): el rol vive como --ds-<rol>-<paso> y apunta a --<familia>-<paso>.
+        // Link with the code (Phase 3): the role lives as --ds-<role>-<step> and points to --<family>-<step>.
         variable.setPluginData('role', role.name)
         variable.setPluginData('cssVar', `--ds-${role.name}-${step}`)
         variable.setPluginData('source', `--${role.family}-${step}`)
@@ -69,7 +69,7 @@ export async function importRoleTokens(api: VariablesApi, roles: readonly Role[]
     }
 
     const stale = [...new Set([...existing.keys()].map((n) => n.split('/')[0]))].filter((r) => !wanted.has(r))
-    if (stale.length) result.notes.push(`Roles sin usar en "${name}" (no se borran): ${stale.join(', ')}`)
+    if (stale.length) result.notes.push(`Unused roles in "${name}" (not deleted): ${stale.join(', ')}`)
     result.collections.push(name)
   }
   return result

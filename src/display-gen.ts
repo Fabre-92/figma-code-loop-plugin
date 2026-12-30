@@ -1,4 +1,4 @@
-// Avatar (círculo con iniciales) y Spinner (ocho rayas en círculo, estático).
+// Avatar (circle with initials) and Spinner (eight bars in a circle, static).
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -24,12 +24,12 @@ async function colorsOf(api: FigmaApi, collection: string, needed: string[]) {
   const col = (await api.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === collection)
   const colors = new Map((await api.variables.getLocalVariablesAsync('COLOR')).filter((v) => v.variableCollectionId === col?.id).map((v) => [v.name, v]))
   const missing = [...new Set(needed)].filter((n) => !colors.has(n))
-  if (missing.length) throw new Error(`Faltan variables en «${collection}»: ${missing.join(', ')}. Importa los tokens antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables in "${collection}": ${missing.join(', ')}. Import the tokens before generating.`)
   return (name: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', colors.get(name)!)
 }
 function assertNew(api: FigmaApi, name: string) {
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
-  if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
 }
 function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: number) {
   const names = components.map((c) => c.name)
@@ -44,18 +44,18 @@ function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: n
 export async function generateAvatarComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string, activeRoles: readonly string[]): Promise<GenerateResult> {
   const d = descriptor as AvatarDescriptor
   if (!d?.name || !d.text?.characters || !d.text.fontFamily || !d.props?.variant?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de avatar no válido: faltan name, text o props')
+    throw new Error('Invalid avatar descriptor: name, text or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = d.props.variant.values.flatMap((variant) => d.props.size.values.flatMap((size) => roles.map((role) => {
     const v = d.variants[variant]
     const s = d.sizes[size]
-    if (!v || !s) throw new Error(`Descriptor de ${d.name}: falta variants.${variant} o sizes.${size}`)
+    if (!v || !s) throw new Error(`${d.name} descriptor: variants.${variant} or sizes.${size} is missing`)
     return { name: `Variant=${variant}, Size=${size}, Color=${role}`, ...s, fill: parseRef(v.fill, role).name, ink: parseRef(v.text, role).name }
   })))
   const paint = await colorsOf(api, rolesCollection, plans.flatMap((p) => [p.fill, p.ink]))
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.map((p) => p.textStyle))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   assertNew(api, d.name)
   await api.loadFontAsync({ family: d.text.fontFamily, style: 'Medium' })
 
@@ -87,7 +87,7 @@ export async function generateAvatarComponent(api: FigmaApi, descriptor: unknown
   return { name: d.name, variants: plans.length, roles, rolesCollection }
 }
 
-/** Transformación de una raya `w`×`l` para que quede en el radio `i` de un círculo de diámetro `size`. */
+/** Transform for a `w`×`l` bar so it sits on radius `i` of a circle with diameter `size`. */
 export function leafTransform(i: number, size: number, w: number, l: number): Transform {
   const angle = (i * 2 * Math.PI) / LEAVES
   const cos = Math.cos(angle)
@@ -104,13 +104,13 @@ export function leafTransform(i: number, size: number, w: number, l: number): Tr
 
 export async function generateSpinnerComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as SpinnerDescriptor
-  if (!d?.name || !d.color || !d.sizes || !d.props?.size?.values?.length) throw new Error('Descriptor de spinner no válido: faltan name, color, sizes o props')
+  if (!d?.name || !d.color || !d.sizes || !d.props?.size?.values?.length) throw new Error('Invalid spinner descriptor: name, color, sizes or props are missing')
   const color = parseRef(d.color).name
   const paint = await colorsOf(api, rolesCollection, [color])
   assertNew(api, d.name)
   const components = d.props.size.values.map((size) => {
     const px = d.sizes[size]
-    if (!px) throw new Error(`Descriptor de ${d.name}: falta sizes.${size}`)
+    if (!px) throw new Error(`${d.name} descriptor: sizes.${size} is missing`)
     const c = api.createComponent()
     c.name = `Size=${size}`
     c.resizeWithoutConstraints(px, px)

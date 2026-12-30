@@ -1,4 +1,4 @@
-// Data List (pares etiqueta/valor) y Table (cabecera y filas). Solo neutros; los textos se editan en la instancia.
+// Data List (label/value pairs) and Table (header and rows). Neutral only; texts are edited in the instance.
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef } from './descriptor'
 
@@ -27,7 +27,7 @@ export interface TableDescriptor {
 
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 
-/** Todo o nada: comprueba variables, estilos y que no exista ya, ANTES de crear un solo nodo. */
+/** All or nothing: checks variables, styles and that it does not already exist, BEFORE creating a single node. */
 async function prepare(api: FigmaApi, name: string, family: string, rolesCollection: string, colorNames: string[], floats: { collection: string; name: string }[], textStyles: string[]) {
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
@@ -35,12 +35,12 @@ async function prepare(api: FigmaApi, name: string, family: string, rolesCollect
   for (const col of collections) for (const v of all) if (v.variableCollectionId === col.id) index.set(`${col.name}/${v.name}`, v)
   const needed = [...colorNames.map((n) => `${rolesCollection}/${n}`), ...floats.map((r) => `${r.collection}/${r.name}`)]
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(textStyles.flatMap((t) => [`${t}/Regular`, `${t}/Medium`]))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
-  if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
   for (const style of ['Regular', 'Medium']) await api.loadFontAsync({ family, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(`${rolesCollection}/${n}`)!)
@@ -54,7 +54,7 @@ async function prepare(api: FigmaApi, name: string, family: string, rolesCollect
     parent.appendChild(t)
     return t
   }
-  /** Marco con auto layout, sin fondo, que ocupa el ancho de su padre y se ajusta en alto. */
+  /** Auto layout frame with no fill that takes its parent's width and hugs in height. */
   const stack = (parent: FrameNode | ComponentNode, name: string, mode: 'HORIZONTAL' | 'VERTICAL') => {
     const f = api.createFrame()
     f.name = name
@@ -73,7 +73,7 @@ function component(api: FigmaApi, name: string, width: number) {
   c.name = name
   c.layoutMode = 'VERTICAL'
   c.resizeWithoutConstraints(width, 40)
-  c.primaryAxisSizingMode = 'AUTO' // tras redimensionar: la altura la dicta el contenido
+  c.primaryAxisSizingMode = 'AUTO' // after resizing: the content sets the height
   c.counterAxisSizingMode = 'FIXED'
   return c
 }
@@ -90,10 +90,10 @@ function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: n
 export async function generateDataListComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as DataListDescriptor
   if (!d?.name || !d.width || !d.labelWidth || !d.items?.length || !d.colors || !d.props?.orientation?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de data list no válido: faltan name, width, labelWidth, items, colors o props')
+    throw new Error('Invalid data list descriptor: name, width, labelWidth, items, colors or props are missing')
   const plans = d.props.orientation.values.flatMap((orientation) => d.props.size.values.map((size) => {
     const s = d.sizes[size]
-    if (!s) throw new Error(`Descriptor de ${d.name}: falta sizes.${size}`)
+    if (!s) throw new Error(`${d.name} descriptor: sizes.${size} is missing`)
     return { name: `Orientation=${orientation}, Size=${size}`, horizontal: orientation === 'horizontal', gap: parseRef(s.gap), textStyle: s.textStyle }
   }))
   const k = await prepare(api, d.name, d.fontFamily, rolesCollection, Object.values(d.colors), plans.map((p) => p.gap), plans.map((p) => p.textStyle))
@@ -123,10 +123,10 @@ export async function generateDataListComponent(api: FigmaApi, descriptor: unkno
 export async function generateTableComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as TableDescriptor
   if (!d?.name || !d.width || !d.header?.length || !d.rows?.length || !d.colors || !d.props?.variant?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de tabla no válido: faltan name, width, header, rows, colors o props')
+    throw new Error('Invalid table descriptor: name, width, header, rows, colors or props are missing')
   const plans = d.props.variant.values.flatMap((variant) => d.props.size.values.map((size) => {
     const s = d.sizes[size]
-    if (!s) throw new Error(`Descriptor de ${d.name}: falta sizes.${size}`)
+    if (!s) throw new Error(`${d.name} descriptor: sizes.${size} is missing`)
     return { name: `Variant=${variant}, Size=${size}`, surface: variant === 'surface', padding: parseRef(s.padding), radius: parseRef(s.radius), textStyle: s.textStyle }
   }))
   const k = await prepare(api, d.name, d.fontFamily, rolesCollection, Object.values(d.colors), plans.flatMap((p) => [p.padding, p.radius]), plans.map((p) => p.textStyle))
@@ -147,7 +147,7 @@ export async function generateTableComponent(api: FigmaApi, descriptor: unknown,
       const head = i === 0
       const row = k.stack(c, head ? 'Header' : `Row ${i}`, 'HORIZONTAL')
       if (head && p.surface) row.fills = [k.paint(d.colors.headerFill)]
-      // Línea bajo cada fila; en `surface` la última no la lleva (ya está el borde de fuera).
+      // Line under each row; in `surface` the last one has none (the outer border is already there).
       if (!(p.surface && i === lines.length - 1)) {
         row.strokes = [k.paint(d.colors.line)]
         row.strokeAlign = 'INSIDE'
@@ -157,7 +157,7 @@ export async function generateTableComponent(api: FigmaApi, descriptor: unknown,
         row.strokeBottomWeight = 1
       }
       for (const value of cells) {
-        const cell = k.stack(row, 'Cell', 'HORIZONTAL') // columnas a partes iguales
+        const cell = k.stack(row, 'Cell', 'HORIZONTAL') // equal-width columns
         for (const side of ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'] as const) cell.setBoundVariable(side, k.variable(p.padding))
         const t = await k.text(cell, value, p.textStyle, head ? 'Medium' : 'Regular', d.colors.text)
         t.layoutSizingHorizontal = 'FILL'

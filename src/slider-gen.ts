@@ -1,5 +1,5 @@
-// Slider: variant × size × value × state × color. Barra, tramo relleno (ligados a variables) y botón blanco.
-// El botón va dentro de un marco transparente que escala: al estirar se mueve en proporción y sigue redondo.
+// Slider: variant × size × value × state × color. Track, filled range (bound to variables) and white thumb.
+// The thumb sits inside a transparent frame that scales: when stretched it moves in proportion and stays round.
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -17,7 +17,7 @@ export interface SliderDescriptor {
 export function expandSlider(d: SliderDescriptor, activeRoles: readonly string[]) {
   const p = d?.props
   if (!d?.name || !d.width || !d.track || !d.disabled || !p?.variant?.values?.length || !p.size?.values?.length || !p.value?.values?.length || !p.state?.values?.length)
-    throw new Error('Descriptor de slider no válido: faltan name, width, track, disabled o props')
+    throw new Error('Invalid slider descriptor: name, width, track, disabled or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = []
   for (const variant of p.variant.values)
@@ -28,7 +28,7 @@ export function expandSlider(d: SliderDescriptor, activeRoles: readonly string[]
             const look = state === 'disabled' ? d.disabled : d.variants[variant]
             const dim = d.sizes[size]
             const at = Number(value) / 100
-            if (!look || !dim || !(at >= 0 && at <= 1)) throw new Error(`Descriptor de slider: revisa variant ${variant}, size ${size}, value ${value}`)
+            if (!look || !dim || !(at >= 0 && at <= 1)) throw new Error(`Slider descriptor: check variant ${variant}, size ${size}, value ${value}`)
             plans.push({
               name: `Variant=${variant}, Size=${size}, Value=${value}, State=${state}, Color=${role}`,
               at, ...dim, trackColor: parseRef(d.track, role).name, rangeColor: parseRef(look.range, role).name,
@@ -43,9 +43,9 @@ export async function generateSliderComponent(api: FigmaApi, descriptor: unknown
   const col = (await api.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === rolesCollection)
   const colors = new Map((await api.variables.getLocalVariablesAsync('COLOR')).filter((v) => v.variableCollectionId === col?.id).map((v) => [v.name, v]))
   const missing = [...new Set(plans.flatMap((p) => [p.trackColor, p.rangeColor]))].filter((n) => !colors.has(n))
-  if (missing.length) throw new Error(`Faltan variables en «${rolesCollection}»: ${missing.join(', ')}. Importa los tokens antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables in "${rolesCollection}": ${missing.join(', ')}. Import the tokens before generating.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
-  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${d.name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
 
   const paint = (name: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', colors.get(name)!)
   const components: ComponentNode[] = []

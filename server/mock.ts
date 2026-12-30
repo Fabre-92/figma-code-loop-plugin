@@ -1,4 +1,4 @@
-// Proponente SIMULADO: hace las sustituciones sin IA ni credencial, para probar el circuito plugin ↔ servicio.
+// MOCK proposer: does the replacements with no AI and no credential, to test the plugin ↔ service loop.
 import { CSS_FILE, ROLES_FILE } from './patch.ts'
 import type { Proposer } from './translate.ts'
 
@@ -16,5 +16,5 @@ export const mockProposer: Proposer = async (changes, files) => {
     }
   }
   if (roles !== files[ROLES_FILE]) edits.push({ file: ROLES_FILE, old_text: files[ROLES_FILE], new_text: roles })
-  return { summary: '(SIMULADO, sin IA) ' + changes.map((c) => `${c.path}: ${c.from ?? '—'} → ${c.to}`).join('; '), edits }
+  return { summary: '(MOCK, no AI) ' + changes.map((c) => `${c.path}: ${c.from ?? '—'} → ${c.to}`).join('; '), edits }
 }

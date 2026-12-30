@@ -1,4 +1,4 @@
-// Tabs / Tab Nav (pestañas con indicador) y Dropdown / Context Menu (panel de opciones).
+// Tabs / Tab Nav (tabs with an indicator) and Dropdown / Context Menu (options panel).
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -16,7 +16,7 @@ export interface MenuDescriptor {
   props: { variant: { values: string[] }; size: { values: string[] }; color: { only?: string[] } }
   width: number
   fontFamily: string
-  /** [texto, atajo]; `null` es un separador. */
+  /** [text, shortcut]; `null` is a separator. */
   items: ([string, string] | null)[]
   highlighted: number
   sizes: Record<string, { padding: string; paddingX: string; paddingY: string; radius: string; itemRadius: string; textStyle: string }>
@@ -26,7 +26,7 @@ export interface MenuDescriptor {
 
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 
-/** Todo o nada: comprueba variables, estilos y que no exista ya, ANTES de crear un solo nodo. */
+/** All or nothing: checks variables, styles and that it does not already exist, BEFORE creating a single node. */
 export async function prepare(api: FigmaApi, name: string, family: string, rolesCollection: string, colorNames: string[], floats: { collection: string; name: string }[], textStyles: string[]) {
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
@@ -34,12 +34,12 @@ export async function prepare(api: FigmaApi, name: string, family: string, roles
   for (const col of collections) for (const v of all) if (v.variableCollectionId === col.id) index.set(`${col.name}/${v.name}`, v)
   const needed = [...colorNames.map((n) => `${rolesCollection}/${n}`), ...floats.map((r) => `${r.collection}/${r.name}`)]
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(textStyles)].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
-  if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
   for (const style of ['Regular', 'Medium', 'Bold']) await api.loadFontAsync({ family, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(`${rolesCollection}/${n}`)!)
@@ -69,12 +69,12 @@ export function toSet(api: FigmaApi, name: string, components: ComponentNode[], 
 export async function generateTabsComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string, activeRoles: readonly string[]): Promise<GenerateResult> {
   const d = descriptor as TabsDescriptor
   if (!d?.name || !d.fontFamily || !d.colors || !d.props?.size?.values?.length || !d.props.items?.values?.length)
-    throw new Error('Descriptor de tabs no válido: faltan name, fontFamily, colors o props')
+    throw new Error('Invalid tabs descriptor: name, fontFamily, colors or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = d.props.size.values.flatMap((size) => d.props.items.values.flatMap((items) =>
     Array.from({ length: Number(items) }, (_, i) => i + 1).flatMap((selected) => roles.map((role) => {
       const s = d.sizes[size]
-      if (!s) throw new Error(`Descriptor de ${d.name}: falta sizes.${size}`)
+      if (!s) throw new Error(`${d.name} descriptor: sizes.${size} is missing`)
       const color = (ref: string) => parseRef(ref, role).name
       return {
         name: `Size=${size}, Items=${items}, Selected=${selected}, Color=${role}`, items: Number(items), selected,
@@ -110,14 +110,14 @@ export async function generateTabsComponent(api: FigmaApi, descriptor: unknown, 
       tab.setBoundVariable('paddingLeft', k.variable(p.paddingX))
       tab.setBoundVariable('paddingRight', k.variable(p.paddingX))
       tab.fills = []
-      // La línea base la dibuja cada pestaña (así no tapa el indicador de la elegida).
+      // Each tab draws its piece of the baseline (so it does not cover the selected indicator).
       tab.strokes = [k.paint(on ? p.indicator : p.line)]
       tab.strokeAlign = 'INSIDE'
       tab.strokeTopWeight = 0
       tab.strokeLeftWeight = 0
       tab.strokeRightWeight = 0
       tab.strokeBottomWeight = on ? 2 : 1
-      const text = await k.text(tab, `Pestaña ${i}`, `${p.textStyle}/${on ? 'Medium' : 'Regular'}`, on ? p.selectedText : p.text)
+      const text = await k.text(tab, `Tab ${i}`, `${p.textStyle}/${on ? 'Medium' : 'Regular'}`, on ? p.selectedText : p.text)
       bound.push({ text, item: i })
     }
     components.push(c)
@@ -126,7 +126,7 @@ export async function generateTabsComponent(api: FigmaApi, descriptor: unknown, 
   const keys = new Map<number, string>()
   for (const b of bound) {
     let key = keys.get(b.item)
-    if (!key) keys.set(b.item, (key = set.addComponentProperty(`Tab ${b.item}`, 'TEXT', `Pestaña ${b.item}`)))
+    if (!key) keys.set(b.item, (key = set.addComponentProperty(`Tab ${b.item}`, 'TEXT', `Tab ${b.item}`)))
     b.text.componentPropertyReferences = { characters: key }
   }
   return { name: d.name, variants: components.length, roles, rolesCollection }
@@ -135,12 +135,12 @@ export async function generateTabsComponent(api: FigmaApi, descriptor: unknown, 
 export async function generateMenuComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string, activeRoles: readonly string[]): Promise<GenerateResult> {
   const d = descriptor as MenuDescriptor
   if (!d?.name || !d.width || !d.fontFamily || !d.items?.length || !d.colors || !d.props?.variant?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de menú no válido: faltan name, width, fontFamily, items, colors o props')
+    throw new Error('Invalid menu descriptor: name, width, fontFamily, items, colors or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = d.props.variant.values.flatMap((variant) => d.props.size.values.flatMap((size) => roles.map((role) => {
     const v = d.variants[variant]
     const s = d.sizes[size]
-    if (!v || !s) throw new Error(`Descriptor de ${d.name}: falta variants.${variant} o sizes.${size}`)
+    if (!v || !s) throw new Error(`${d.name} descriptor: variants.${variant} or sizes.${size} is missing`)
     const color = (ref: string) => parseRef(ref, role).name
     return {
       name: `Variant=${variant}, Size=${size}, Color=${role}`, textStyle: `${s.textStyle}/Regular`,

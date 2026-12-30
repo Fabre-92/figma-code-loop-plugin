@@ -1,4 +1,4 @@
-<!-- UI — iframe: DOM y fetch sí, `figma.*` no. Toda la red va aquí. El JS está en src/ui.ts. -->
+<!-- UI — iframe: DOM and fetch yes, `figma.*` no. All networking goes here. The JS is in src/ui.ts. -->
 <style>
   body { font: 13px/1.4 Inter, system-ui, sans-serif; margin: 16px; }
   h3 { margin: 0 0 8px; } h4 { margin: 16px 0 6px; }
@@ -6,7 +6,7 @@
   label { display: inline-flex; flex-direction: column; font-size: 11px; color: #555; margin-right: 8px; }
   input, select { width: 70px; padding: 4px; font-size: 13px; }
   pre { background: #f4f4f5; padding: 8px; border-radius: 6px; white-space: pre-wrap; margin: 8px 0 0; }
-  #preview { font-size: 11px; }  /* que las 10 cifras de Space quepan en una línea */
+  #preview { font-size: 11px; }  /* so the 10 Space figures fit on one line */
   .err { color: #b42318; }
   fieldset { border: 1px solid #e4e4e7; border-radius: 6px; margin: 0 0 8px; padding: 4px 8px 6px; min-width: 0; }
   legend { font-size: 11px; color: #555; }
@@ -36,62 +36,62 @@
 </style>
 <h3>Figma Code Loop</h3>
 
-<h4>1 · Importar tokens del repo</h4>
+<h4>1 · Import tokens from the repo</h4>
 <fieldset>
   <legend>Color</legend>
-  <label class="opt"><input type="radio" name="theme" value="both" checked /> Light y Dark (modos)</label>
-  <label class="opt"><input type="radio" name="theme" value="light" /> Solo Light</label>
-  <label class="opt"><input type="radio" name="theme" value="dark" /> Solo Dark</label>
+  <label class="opt"><input type="radio" name="theme" value="both" checked /> Light and Dark (modes)</label>
+  <label class="opt"><input type="radio" name="theme" value="light" /> Light only</label>
+  <label class="opt"><input type="radio" name="theme" value="dark" /> Dark only</label>
 </fieldset>
 <fieldset>
-  <legend>Roles de color</legend>
+  <legend>Color roles</legend>
   <div class="bar">
-    <button type="button" id="fam-default">Por defecto</button>
-    <button type="button" id="fam-add">+ Añadir rol</button>
+    <button type="button" id="fam-default">Defaults</button>
+    <button type="button" id="fam-add">+ Add role</button>
     <span id="fam-count"></span>
   </div>
-  <div id="rows">Cargando…</div>
+  <div id="rows">Loading…</div>
 </fieldset>
-<button id="import">Importar tokens del repo</button>
-<pre id="out">(sin importar aún)</pre>
+<button id="import">Import tokens from the repo</button>
+<pre id="out">(nothing imported yet)</pre>
 
 <hr />
-<h4>2 · Calculadora de escala</h4>
+<h4>2 · Scale calculator</h4>
 <label>Base <input id="base" type="number" min="0" step="any" /></label>
-<label>Escala <input id="ratio" type="number" min="0" step="any" /></label>
+<label>Ratio <input id="ratio" type="number" min="0" step="any" /></label>
 <br />
-<label>Radius · pasos <input id="radius-steps" type="number" min="1" max="6" step="1" /></label>
-<label>Space · pasos <input id="space-steps" type="number" min="1" max="26" step="1" /></label>
-<label>Space · por debajo <input id="space-below" type="number" min="0" max="25" step="1" /></label>
+<label>Radius · steps <input id="radius-steps" type="number" min="1" max="6" step="1" /></label>
+<label>Space · steps <input id="space-steps" type="number" min="1" max="26" step="1" /></label>
+<label>Space · below base <input id="space-below" type="number" min="0" max="25" step="1" /></label>
 <pre id="preview">…</pre>
-<button id="apply" style="margin-top: 8px">Aplicar escala a Radius y Space</button>
+<button id="apply" style="margin-top: 8px">Apply scale to Radius and Space</button>
 
 <hr />
-<h4>3 · Estilos de texto</h4>
-<button id="text-styles">Generar estilos de texto (Inter)</button>
-<pre id="ts-out">(sin generar aún)</pre>
+<h4>3 · Text styles</h4>
+<button id="text-styles">Generate text styles (Inter)</button>
+<pre id="ts-out">(nothing generated yet)</pre>
 
 <hr />
-<h4>4 · Revisar cambios (Figma → código)</h4>
-<button id="diff">Comparar Figma con el repo</button>
-<pre id="diff-out">(sin comparar aún)</pre>
-<button id="patch" disabled>Preparar cambios en el código</button>
-<pre id="patch-out">(necesita el servicio local y algún cambio)</pre>
-<button id="pr" disabled>Crear PR en GitHub</button>
-<pre id="pr-out">(prepara los cambios primero)</pre>
-<a id="pr-link" target="_blank" rel="noopener" hidden>Abrir el PR en GitHub ↗</a>
+<h4>4 · Review changes (Figma → code)</h4>
+<button id="diff">Compare Figma with the repo</button>
+<pre id="diff-out">(not compared yet)</pre>
+<button id="patch" disabled>Prepare code changes</button>
+<pre id="patch-out">(needs the local service and at least one change)</pre>
+<button id="pr" disabled>Create PR on GitHub</button>
+<pre id="pr-out">(prepare the changes first)</pre>
+<a id="pr-link" target="_blank" rel="noopener" hidden>Open the PR on GitHub ↗</a>
 
 <hr />
-<h4>5 · Generar componente</h4>
+<h4>5 · Generate components</h4>
 <div class="bar">
-  <button id="pick-all">Seleccionar todos</button>
-  <button id="pick-none">Ninguno</button>
+  <button id="pick-all">Select all</button>
+  <button id="pick-none">None</button>
   <span id="pick-count"></span>
 </div>
 <div id="components"></div>
-<label>Colección de roles <select id="roles-collection"></select></label>
+<label>Roles collection <select id="roles-collection"></select></label>
 <br />
-<button id="generate" style="margin-top: 8px" disabled>Generar seleccionados</button>
-<pre id="gen-out">(sin generar aún)</pre>
+<button id="generate" style="margin-top: 8px" disabled>Generate selected</button>
+<pre id="gen-out">(nothing generated yet)</pre>
 
 <!-- UI_SCRIPT -->

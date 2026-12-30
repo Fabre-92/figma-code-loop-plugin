@@ -1,67 +1,110 @@
-# figma-code-loop-plugin
+# Figma ⇄ Code
 
-Plugin de Figma del proyecto **Figma ⇄ Código**. Repo de origen del código: [figma-code-loop-source](https://github.com/Fabre-92/figma-code-loop-source).
+A Figma plugin that keeps a design system in sync with its code in both directions, without either side overwriting the other.
 
-## Estructura
+- **Code → Figma:** tokens are imported as Variables and text styles, and 37 [Radix Themes](https://www.radix-ui.com/themes) components are generated as component sets bound to those variables.
+- **Figma → code:** design changes come back as a **Pull Request** that someone reviews. Nothing is ever written straight to `main`.
 
-| Archivo | Dónde corre | Para qué |
-|---|---|---|
-| `src/code.ts` | Sandbox de Figma | Único sitio con acceso a `figma.*` (documento, Variables, componentes). Sin DOM ni red. |
-| `src/ui.ts` + `src/ui.html` | Iframe | DOM y `fetch` (hablará con el servicio Node local). Sin acceso a `figma.*`. `build.mjs` empaqueta `ui.ts` dentro de la plantilla HTML. |
-| `manifest.json` | — | Declara ambas mitades y los dominios de red permitidos. |
+The design system's code lives in [figma-code-loop-source](https://github.com/Fabre-92/figma-code-loop-source). A real change made in Figma and turned into a PR: [PR #1](https://github.com/Fabre-92/figma-code-loop-source/pull/1).
 
-Las dos mitades no comparten memoria: solo se envían mensajes. Regla: red y DOM → UI; documento → código principal.
+## The problem
 
-## Desarrollo
+Tokens and components usually exist twice, in Figma and in code, and drift apart. Syncing by hand is slow; letting a tool write to the repository on its own is risky.
 
-Requiere Node 20+.
+## The loop
+
+![The Figma and code loop: tokens and descriptors go from the repository to Figma, and editable changes return as a reviewed pull request](docs/loop.svg)
+
+## Design decisions
+
+| Decision | Why |
+|---|---|
+| **Code owns** the structure of components | A component has a single origin: its descriptor. Figma reproduces it and does not redefine it. |
+| Only **a narrow set** of tokens can be edited from Figma | The manifest marks what is editable. Everything else is neither compared nor touched. |
+| Going back to code is **always a PR** | It stays reviewable, has history and can be rejected. |
+| **The AI proposes, the program decides** | Claude turns the list of changes into text edits. The service checks that the result contains exactly those changes and nothing else; otherwise it is discarded. |
+| The **API key** is never in the plugin | It lives in a local Node service. The plugin does not know it. |
+| Color by **roles** (`primary`, `danger`…), not by hues | Each role is an alias to a Radix family: changing hue means repointing the alias. |
+| Generation is **all or nothing** | If a variable or style is missing, no node is created. An already generated component is never overwritten. |
+
+## Try it
+
+Requires Figma desktop and Node 22.18 or later (the service runs TypeScript directly).
 
 ```bash
 npm install
-npm run build      # typecheck + bundle a dist/
-npm run watch      # rebuild al guardar code.ts
+npm run build
 ```
 
-En Figma **desktop**: Plugins → Development → *Import plugin from manifest…* → elige `manifest.json`. Logs: Plugins → Development → *Open console*.
+In Figma: **Plugins → Development → Import plugin from manifest…** and pick `manifest.json`.
 
-> El `id` del manifest es un placeholder; Figma asigna el real al publicar. El puerto `localhost:3000` en `devAllowedDomains` es provisional hasta definir el servicio.
+Order inside the plugin:
 
-Estado: importa `tokens.json` del repo como Figma Variables (Radius, Scaling y Color). Para el color se elige: Light y Dark como modos de una colección `Color` (o en `Color Light` + `Color Dark` si el plan de Figma solo permite 1 modo), solo Light, o solo Dark. Los colores se organizan en **roles** (nombres propios que apuntan a una familia de Radix): `neutral`; `primary`, `secondary` y `tertiary` (marca, los dos últimos opcionales); y `danger`, `success`, `warning` e `info` (estado), con color por defecto y todo editable. Cada rol se elige por selector de color, hex (se asigna la familia más cercana en CIELAB, avisando si es aproximada) o familia. Se importan las familias usadas como primitivas (`Color…`) y cada rol como colección de **alias** (`Roles…`: `primary/9` → `indigo/9`), así cambiar de tono es repuntar el alias. Cada rol expone `1…12`, la escala alfa `a1…a12` (fondos translúcidos, p. ej. el de la variante soft) y `contrast` (texto sobre el paso 9). Además hay una **escala maestra**: una sola base y una sola escala (valor = redondear(base × escala^i), siempre enteros) generan a la vez **Radius** (pasos 1…6 como máximo, más `Radius/full = 999`, el radio de píldora, fijo y fuera de la fórmula) y **Space** (la misma fórmula con hasta 26 pasos y, si se quiere, pasos por debajo de la base). Con base 3 y escala 1,4: Radius = 3 4 6 8 12 16 y Space = 3 4 6 8 12 16 23 32 44 62, de modo que `Space/4…6` (8, 12, 16) son el padding de los tamaños 1-3 de Radix y `Space/7…9` (23, 32, 44) la altura. Cambiar base o escala mueve radio, padding y altura a la vez; si una de las dos escalas no es válida no se escribe ninguna. **Fase 3, paso 1 — Revisar cambios:** la sección 4 compara, en solo lectura, lo *editable* de Figma con el manifest del repo (`Radius/factor`, `Scaling/scaling` y la familia de cada rol) y lista las diferencias con el archivo del repo que habría que tocar (`src/tokens.css` o `tokens/roles.json`). Aún no escribe nada ni abre PR. **Fase 3, paso 2 — Servicio local:** `npm run server` arranca en `localhost:3000` un servicio que recibe el diff, pide el parche a Claude Haiku (`claude-haiku-5-5`) y **lo verifica** antes de devolverlo: solo pueden cambiar `src/tokens.css` y `tokens/roles.json`, con exactamente los valores pedidos. No escribe en el repo. Credencial: `ant auth login` o `ANTHROPIC_API_KEY` en `.env` (ver `.env.example`; la API tiene coste). `npm run server:mock` prueba el circuito sin IA ni credencial. El repo de código se busca en `../design-system-source` (o `DS_REPO`). **Tipografía:** al importar se crea la colección `Typography` (tamaños, interlineados de texto y de heading, espaciado en % y pesos de Radix) y 54 estilos de texto solo en Inter: `Text/1…9/{Regular,Medium,Bold}` y `Heading/1…9/{Regular,Medium,Bold}`, con tamaño, interlineado, espaciado y peso ligados a esas variables. La sección 3, **Generar estilos de texto**, los crea (o actualiza) por separado, sin red, desde las variables de `Typography`. **Generador de componentes (Fase 2, enfoque B):** (la sección 5 permite marcar varios y generarlos en lote; se colocan en filas de 4, con 100 px entre columnas y 200 px entre filas) `Generar componente` (Button o Badge) descarga `descriptors/<componente>.json` del repo de código y construye en Figma un component set con auto layout, con variantes `Variant × Size × Color` (solid y soft; tamaños 1-3; un color por rol activo). Cada propiedad visual queda ligada a una variable (el texto lleva además un estilo de texto, p. ej. `Text/2/Medium`, que hay que generar antes): relleno y texto a `Roles…/<rol>/…` (`9` y `contrast` en solid; `a3` y `a11` en soft), radio a `Radius/1…3`, altura, padding y gap a `Space`. Si falta alguna variable no se crea nada, y no pisa un componente ya generado. Siguiente: probar el generador en Figma y el sync inverso.
+1. **Import tokens from the repo.** Choose the color roles and Light/Dark (modes of one collection, or two collections if your Figma plan allows a single mode).
+2. **Apply the scale** to Radius and Space.
+3. **Generate text styles** (only needed to regenerate them; step 1 already creates them).
+4. **Generate components:** tick the ones you want. They are laid out in rows of 4.
 
-Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pull Request en el repo de código. Trabaja en un `git worktree` temporal desde `origin/main`, aplica el parche ya verificado, regenera `tokens/tokens.json`, sube una rama `figma/tokens-…` y usa la sesión de `gh` (no hay tokens en el plugin). Nunca fusiona ni toca `main`.
+### Going back to code
 
-**Text y Heading:** component sets de solo texto (`size 1–9 × weight × color`, 54 variantes) con su estilo de texto, el color ligado al rol (`neutral` → paso 12, `primary` → `a11`) y una propiedad `Text` editable.
+You also need a clone of [figma-code-loop-source](https://github.com/Fabre-92/figma-code-loop-source) in `../design-system-source` (or wherever `DS_REPO` points), with `npm install` done, and the [`gh`](https://cli.github.com) CLI signed in with write access to that repository.
 
-**Text Field:** `surface`/`soft` × tamaños 1–3 × `default`/`filled`/`focus`/`disabled` × neutral/primary (48 variantes), ancho 240 px y propiedades de texto `Placeholder` y `Value`.
+```bash
+npm run server        # uses Claude: `ant auth login`, or ANTHROPIC_API_KEY in .env (see .env.example). It costs money.
+npm run server:mock   # no AI, no key, no cost
+```
 
-**Text Area:** como Text Field pero multilínea, con alto fijo 48/64/80 px según el tamaño (48 variantes).
+In the plugin: **Compare Figma with the repo → Prepare code changes → Create PR on GitHub**.
 
-**Checkbox:** `surface`/`soft` × tamaños 1–3 × `unchecked`/`checked`/`indeterminate` × `default`/`focus`/`disabled` × neutral/primary (108 variantes); la marca es un vector ligado al color del rol.
+The PR is prepared in a temporary `git worktree` from `origin/main`: it applies the verified patch, regenerates `tokens/tokens.json` and pushes a `figma/tokens-…` branch. Your working folder and `main` are not touched.
 
-**Radio:** como Checkbox, redondo y con punto central (72 variantes).
+> The plugin reads tokens and descriptors from `raw.githubusercontent.com/Fabre-92/figma-code-loop-source`. To use your own repository, change those URLs in `src/ui.ts`.
 
-**Switch:** `surface`/`soft` × 1–3 × `off`/`on` × `default`/`focus`/`disabled` × neutral/primary (72 variantes); botón blanco fijo.
+## What can be changed from Figma
 
-**Select:** el campo cerrado, como Text Field con una flecha a la derecha (48 variantes). La lista desplegada irá con Dropdown Menu.
+| In Figma | In code |
+|---|---|
+| `Radius/factor` and `Scaling/scaling` | `src/tokens.css` |
+| A role's color family, or a new role | `tokens/roles.json` |
 
-**Slider:** `surface`/`soft` × 1–3 × valor 0/25/50/75/100 × `default`/`disabled` × neutral/primary (120 variantes), 240 px.
+## Tokens
 
-**Segmented Control:** 1–3 × 2/3/4 opciones × la seleccionada (27 variantes), textos `Item 1…4` editables; solo neutral.
+- **Color:** roles `neutral`, `primary`, `secondary`, `tertiary`, `danger`, `success`, `warning` and `info`. Each exposes `1…12`, the alpha scale `a1…a12` and `contrast`. Pick them by family, color picker or hex (the closest family is assigned in CIELAB, with a warning if it is approximate).
+- **Master scale:** `value = round(base × ratio^i)` generates both Radius (up to 6 steps, plus `full`) and Space (up to 26). Changing the base or ratio moves radius, padding and height together.
+- **Typography:** 54 Inter styles, `Text/1…9` and `Heading/1…9` in `Regular`, `Medium` and `Bold`, bound to variables.
 
-**Checkbox Card y Radio Card:** 1–3 × `unchecked`/`checked` × `default`/`focus`/`disabled` × neutral/primary (36 variantes cada uno), 280 px, textos `Title` y `Description` editables.
+## Components
 
-**Icon Button** (60 variantes, cuadrado, colores y estados de Button, icono ＋ de marcador) y **Callout** (`soft`/`surface`/`outline` × 1–3 × neutral/primary = 18, icono ⓘ y texto editable).
+1147 variants with the `neutral` and `primary` roles.
 
-**Code** (`solid`/`soft`/`outline`/`ghost` × 1–3 × neutral/primary = 24, Roboto Mono) y **Kbd** (`soft`/`surface` × 1–3 = 6, neutro).
+| Group | Components |
+|---|---|
+| Actions | Button, Icon Button, Segmented Control |
+| Forms | Text Field, Text Area, Select, Select Content, Checkbox, Checkbox Card, Radio, Radio Card, Switch, Slider |
+| Text | Text, Heading, Code, Kbd, Blockquote |
+| Content | Card, Data List, Table, Avatar, Badge, Separator |
+| Status | Callout, Progress, Spinner, Skeleton |
+| Navigation | Tabs, Tab Nav, Dropdown Menu, Context Menu |
+| Floating panels | Dialog, Alert Dialog, Popover, Hover Card, Tooltip |
 
-**Card** (`surface`/`ghost` × 1–3 = 6, 280 px, `Title` y `Description`) y **Separator** (`horizontal`/`vertical` × 1–3 × neutral/primary = 12).
+Every color property is bound to a role variable, and text carries a text style (`Code` is the exception: it uses Roboto Mono).
 
-**Avatar** (`solid`/`soft` × 1–3 × neutral/primary = 12, iniciales editables) y **Spinner** (1–3 = 3, estático).
+## Known limits
 
-**Skeleton** (`text`/`block`/`circle` × 1–3 = 9), **Progress** (`surface`/`soft` × 1–3 × 0/25/50/75/100 × neutral/primary = 60) y **Blockquote** (1–3 × neutral/primary = 6).
+- The master scale only changes Figma: Radius and Space do not go back to code.
+- Changing a descriptor does not update what was already generated: delete the component set and generate it again.
+- Components are drawn independently; the buttons in a Dialog are not Button instances.
+- Radix's `classic` variants are not included (they rely on shadows that are not tokens).
+- Spinner is static, and rows, columns and options are a fixed number.
 
-**Data List** (`horizontal`/`vertical` × 1–3 = 6) y **Table** (`surface`/`ghost` × 1–3 = 6, 3 columnas y 3 filas), en neutro.
+## Structure
 
-**Tabs** y **Tab Nav** (1–2 × 2/3/4 pestañas × la elegida × neutral/primary = 36) y **Dropdown Menu** y **Context Menu** (`solid`/`soft` × 1–2 × neutral/primary = 8). Cada pareja se ve igual, como en Radix.
+| Path | Where it runs | Purpose |
+|---|---|---|
+| `src/code.ts` and `src/*-gen.ts` | Figma sandbox | The only code with access to the document (`figma.*`). No DOM, no network. |
+| `src/ui.ts`, `src/ui.html` | Iframe | Interface and network. No access to `figma.*`. |
+| `src/diff.ts` | Plugin | Compares Figma with the manifest. |
+| `server/` | Node, locally | Calls Claude, verifies the patch and opens the PR. |
+| `manifest.json` | | Declares both halves and the allowed network domains. |
 
-**Dialog**, **Alert Dialog** (acción en `danger`), **Popover** y **Hover Card** (tamaños 1–3), **Tooltip** (4 lados) y **Select Content** (`solid`/`soft` × 1–2 × neutral/primary = 8). El fondo oscurecido de los diálogos pertenece a la pantalla, no al componente.
+The two halves of the plugin share no memory: they only exchange messages.

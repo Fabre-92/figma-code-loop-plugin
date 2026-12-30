@@ -1,4 +1,4 @@
-// Lógica pura de tokens (sin `figma.*`): se puede probar en Node.
+// Pure token logic (no `figma.*`): can be tested in Node.
 
 export interface CodeloopMeta {
   cssVar?: string
@@ -16,7 +16,7 @@ export interface Leaf {
 }
 export type TokenTree = Record<string, Leaf | Record<string, Leaf> | Record<string, Record<string, Leaf>>>
 
-/** Un token aplanado, listo para convertirse en una Figma Variable. */
+/** A flattened token, ready to become a Figma Variable. */
 export interface FlatToken {
   collection: string // "Radius", "Scaling"
   name: string // "factor", "1", "scaling"
@@ -29,7 +29,7 @@ export interface FlatToken {
 const isLeaf = (n: unknown): n is Leaf => typeof n === 'object' && n !== null && '$value' in n
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** "3px" -> 3 ; 1.5 -> 1.5. Figma Variables numéricas no llevan unidad. */
+/** "3px" -> 3 ; 1.5 -> 1.5. Numeric Figma Variables have no unit. */
 export function toNumber(value: number | string, where: string): number {
   if (typeof value === 'number') return value
   const m = /^(-?[\d.]+)px$/.exec(value.trim())
@@ -38,9 +38,9 @@ export function toNumber(value: number | string, where: string): number {
 }
 
 /**
- * Un grupo de primer nivel = una colección.
- *  - { radius: { factor, 1, 2 } } -> colección "Radius" con variables factor, 1, 2
- *  - { scaling: <hoja> }          -> colección "Scaling" con la variable "scaling"
+ * A top-level group = a collection.
+ *  - { radius: { factor, 1, 2 } } -> "Radius" collection with variables factor, 1, 2
+ *  - { scaling: <leaf> }          -> "Scaling" collection with the variable "scaling"
  */
 export function flattenTokens(tree: TokenTree): FlatToken[] {
   const out: FlatToken[] = []
@@ -56,9 +56,9 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
     })
   }
   for (const [group, node] of Object.entries(tree)) {
-    if (group === 'color') continue // los colores tienen modos: ver flattenColors
-    if (group === 'typography') continue // dos niveles (tipo → paso): ver flattenTypography
-    if (group === 'roles') continue // rol -> familia (texto, no numérico): lo lee el generador de componentes, no este aplanado
+    if (group === 'color') continue // colors have modes: see flattenColors
+    if (group === 'typography') continue // two levels (kind → step): see flattenTypography
+    if (group === 'roles') continue // role -> family (text, not numeric): read by the component generator, not by this flattening
     if (isLeaf(node)) push(capitalize(group), group, node)
     else for (const [name, leaf] of Object.entries(node as Record<string, Leaf>)) push(capitalize(group), name, leaf)
   }
@@ -67,7 +67,7 @@ export function flattenTokens(tree: TokenTree): FlatToken[] {
 
 export interface TypographyVar { name: string; value: number; cssVar?: string }
 
-/** Tipografía → variables numéricas de la colección `Typography`. El espaciado pasa de em a % (así lo usa Figma). */
+/** Typography → numeric variables in the `Typography` collection. Letter spacing goes from em to % (what Figma uses). */
 export function flattenTypography(tree: TokenTree): TypographyVar[] {
   const t = (tree as Record<string, unknown>).typography as Record<string, Record<string, Leaf>> | undefined
   if (!t) return []
@@ -83,14 +83,14 @@ export function flattenTypography(tree: TokenTree): TypographyVar[] {
 
 export const MAX_STEPS = 26
 
-/** Radio "completo" (píldora). Valor fijo, NO sale de la escala: una esquina de 999 px nunca se queda corta. */
+/** "Full" radius (pill). Fixed value, NOT from the scale: a 999 px corner is never too small. */
 export const RADIUS_FULL = 999
 
 /**
- * ESCALA MAESTRA: una base y una escala generan Radius y Space a la vez (cambiar una mueve las dos).
- *  - Radius toma los pasos 1…N de la escala (máx. 6) y además tiene `full` aparte (RADIUS_FULL).
- *  - Space usa la misma fórmula con más pasos (hasta 26) y, si se quiere, pasos por debajo de la base.
- * Con base 3 y escala 1,4: Radius = 3 4 6 8 12 16 (la escala de Radix) y Space = 3 4 6 8 12 16 23 32 44 62.
+ * MASTER SCALE: one base and one ratio generate Radius and Space together (changing one moves both).
+ *  - Radius takes steps 1…N of the scale (max 6) and also has `full` separately (RADIUS_FULL).
+ *  - Space uses the same formula with more steps (up to 26) and, optionally, steps below the base.
+ * With base 3 and ratio 1.4: Radius = 3 4 6 8 12 16 (the Radix scale) and Space = 3 4 6 8 12 16 23 32 44 62.
  */
 export const SCALE_DEFAULTS = {
   base: 3,
@@ -102,26 +102,26 @@ export const SCALE_DEFAULTS = {
 export interface MasterScaleInput { base: number; ratio: number; radiusSteps: number; spaceSteps: number; spaceBelow: number }
 
 /**
- * Escala geométrica: valor(i) = redondear(base × escala^i), con i = −below … steps−1.
- *  - `steps` cuenta la base y los pasos por encima (steps ≥ 1).
- *  - `below` añade pasos por debajo de la base (los de menor valor van primero).
- * La base queda en la posición `below + 1`. Siempre enteros; un paso que redondee a 0 es un error.
+ * Geometric scale: value(i) = round(base × ratio^i), with i = −below … steps−1.
+ *  - `steps` counts the base and the steps above it (steps ≥ 1).
+ *  - `below` adds steps under the base (smallest values first).
+ * The base sits at position `below + 1`. Always integers; a step that rounds to 0 is an error.
  */
 export function calcScale(input: { base: number; ratio: number; steps: number; below?: number; max?: number }): number[] {
   const { base, ratio, steps, below = 0 } = input
   const limit = Math.min(input.max ?? MAX_STEPS, MAX_STEPS)
-  if (!Number.isFinite(base) || base <= 0) throw new Error('La base debe ser un número mayor que 0')
-  if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('La escala debe ser un número mayor que 0')
-  if (!Number.isInteger(steps) || steps < 1) throw new Error('Los pasos deben ser un entero de al menos 1')
-  if (!Number.isInteger(below) || below < 0) throw new Error('Los pasos por debajo deben ser un entero de 0 o más')
-  if (below + steps > limit) throw new Error(`En total (por debajo + pasos) máximo ${limit}; ahora son ${below + steps}`)
+  if (!Number.isFinite(base) || base <= 0) throw new Error('The base must be a number greater than 0')
+  if (!Number.isFinite(ratio) || ratio <= 0) throw new Error('The ratio must be a number greater than 0')
+  if (!Number.isInteger(steps) || steps < 1) throw new Error('Steps must be an integer of at least 1')
+  if (!Number.isInteger(below) || below < 0) throw new Error('Steps below the base must be an integer of 0 or more')
+  if (below + steps > limit) throw new Error(`At most ${limit} in total (below + steps); currently ${below + steps}`)
   const values = Array.from({ length: below + steps }, (_, k) => Math.round(base * ratio ** (k - below)))
   const zero = values.indexOf(0)
-  if (zero !== -1) throw new Error(`El paso ${zero + 1} sale 0: reduce los pasos por debajo o sube la base`)
+  if (zero !== -1) throw new Error(`Step ${zero + 1} comes out as 0: reduce the steps below or raise the base`)
   return values
 }
 
-/** Calcula Radius y Space con la misma base y escala. Valida las dos antes de que nadie escriba nada. */
+/** Computes Radius and Space with the same base and ratio. Validates both before anyone writes anything. */
 export function calcMasterScale(i: MasterScaleInput): { radius: number[]; space: number[] } {
   const withPrefix = <T>(label: string, f: () => T): T => {
     try { return f() } catch (e) { throw new Error(`${label}: ${e instanceof Error ? e.message : String(e)}`) }
@@ -135,10 +135,10 @@ export function calcMasterScale(i: MasterScaleInput): { radius: number[]; space:
 
 export interface Rgba { r: number; g: number; b: number; a: number }
 
-/** "#3e63dd" | "#3e63ddcc" -> {r,g,b,a} con canales 0-1, como pide Figma. */
+/** "#3e63dd" | "#3e63ddcc" -> {r,g,b,a} with 0-1 channels, as Figma requires. */
 export function hexToRgba(hex: string): Rgba {
   const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(hex.trim())
-  if (!m) throw new Error(`Color no válido: "${hex}"`)
+  if (!m) throw new Error(`Invalid color: "${hex}"`)
   const n = parseInt(m[1], 16)
   return {
     r: ((n >> 16) & 255) / 255,
@@ -148,9 +148,9 @@ export function hexToRgba(hex: string): Rgba {
   }
 }
 
-/** Un token de color con sus dos modos, listo para una Figma Variable de tipo COLOR. */
+/** A color token with its two modes, ready for a Figma Variable of type COLOR. */
 export interface FlatColor {
-  name: string // "indigo/9": la barra crea un grupo por familia en el panel de Variables
+  name: string // "indigo/9": the slash creates a group per family in the Variables panel
   family: string
   light: Rgba
   dark: Rgba
@@ -181,50 +181,50 @@ export function flattenColors(tree: TokenTree): FlatColor[] {
 
 // ------------------------------------------------------------------ roles
 
-/** Un rol es un nombre que TÚ eliges (primary, danger…) que apunta a una familia de Radix. */
+/** A role is a name YOU choose (primary, danger…) that points to a Radix family. */
 export interface Role { name: string; family: string }
-export interface RoleDefault extends Role { group: 'Neutro' | 'Marca' | 'Estado'; enabled: boolean }
+export interface RoleDefault extends Role { group: 'Neutral' | 'Brand' | 'Status'; enabled: boolean }
 
-/** Roles de partida: los de marca opcionales (secondary y tertiary apagados) y los de estado con color por defecto. */
+/** Starting roles: optional brand ones (secondary and tertiary off) and status ones with a default color. */
 export const DEFAULT_ROLES: readonly RoleDefault[] = [
-  { name: 'neutral', family: 'gray', group: 'Neutro', enabled: true },
-  { name: 'primary', family: 'indigo', group: 'Marca', enabled: true },
-  { name: 'secondary', family: 'violet', group: 'Marca', enabled: false },
-  { name: 'tertiary', family: 'teal', group: 'Marca', enabled: false },
-  { name: 'danger', family: 'crimson', group: 'Estado', enabled: true },
-  { name: 'success', family: 'green', group: 'Estado', enabled: true },
-  { name: 'warning', family: 'amber', group: 'Estado', enabled: true },
-  { name: 'info', family: 'blue', group: 'Estado', enabled: true },
+  { name: 'neutral', family: 'gray', group: 'Neutral', enabled: true },
+  { name: 'primary', family: 'indigo', group: 'Brand', enabled: true },
+  { name: 'secondary', family: 'violet', group: 'Brand', enabled: false },
+  { name: 'tertiary', family: 'teal', group: 'Brand', enabled: false },
+  { name: 'danger', family: 'crimson', group: 'Status', enabled: true },
+  { name: 'success', family: 'green', group: 'Status', enabled: true },
+  { name: 'warning', family: 'amber', group: 'Status', enabled: true },
+  { name: 'info', family: 'blue', group: 'Status', enabled: true },
 ]
 
-/** El nombre del rol pasa a ser un grupo de variables ("primary/9"): sin barras, mayúsculas ni espacios. */
+/** The role name becomes a variable group ("primary/9"): no slashes, capitals or spaces. */
 export const ROLE_NAME_RE = /^[a-z][a-z0-9-]{0,29}$/
 
 export function validateRoles(roles: readonly Role[]): void {
   const seen = new Set<string>()
   for (const r of roles) {
     if (!ROLE_NAME_RE.test(r.name))
-      throw new Error(`Nombre de rol no válido: "${r.name}" (minúsculas, números y guiones; empieza por letra; máx. 30)`)
-    if (seen.has(r.name)) throw new Error(`Rol repetido: "${r.name}"`)
+      throw new Error(`Invalid role name: "${r.name}" (lowercase, numbers and hyphens; starts with a letter; max 30)`)
+    if (seen.has(r.name)) throw new Error(`Repeated role: "${r.name}"`)
     seen.add(r.name)
   }
 }
 
-/** Familias distintas que usan los roles (cada una se importa una sola vez como primitiva). */
+/** Distinct families used by the roles (each one is imported once as a primitive). */
 export const familiesOf = (roles: readonly Role[]): string[] => [...new Set(roles.map((r) => r.family))]
 
-/** Deja solo las familias elegidas. Una familia que no existe en el manifest es un error, no se ignora. */
+/** Keeps only the chosen families. A family missing from the manifest is an error, not ignored. */
 export function selectFamilies(colors: FlatColor[], families: readonly string[]): FlatColor[] {
   const available = new Set(colors.map((c) => c.family))
   const unknown = families.filter((f) => !available.has(f))
-  if (unknown.length) throw new Error(`Familias de color que no están en el manifest: ${unknown.join(', ')}`)
+  if (unknown.length) throw new Error(`Color families not in the manifest: ${unknown.join(', ')}`)
   const wanted = new Set(families)
   return colors.filter((c) => wanted.has(c.family))
 }
 
-// ------------------------------------------------- familia más cercana a un hex
+// ------------------------------------------------- closest family to a hex
 
-/** "#abc", "abc", "#AABBCC" o "aabbcc" -> "#aabbcc"; cualquier otra cosa -> null. */
+/** "#abc", "abc", "#AABBCC" or "aabbcc" -> "#aabbcc"; anything else -> null. */
 export function normalizeHex(raw: string): string | null {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(raw.trim())
   if (!m) return null
@@ -232,7 +232,7 @@ export function normalizeHex(raw: string): string | null {
   return '#' + h.toLowerCase()
 }
 
-/** hex -> CIELAB (D65). Se compara en Lab porque la distancia se parece a la diferencia percibida. */
+/** hex -> CIELAB (D65). Compared in Lab because the distance resembles perceived difference. */
 function hexToLab(hex: string): [number, number, number] {
   const { r, g, b } = hexToRgba(hex)
   const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
@@ -246,7 +246,7 @@ function hexToLab(hex: string): [number, number, number] {
 
 export interface FamilyInfo { hex: string; neutral: boolean }
 
-/** Color "representativo" de cada familia: su paso 9 en light (el color sólido de marca de Radix). */
+/** "Representative" color of each family: its step 9 in light (the Radix solid brand color). */
 export function familyPalette(tree: TokenTree): Record<string, FamilyInfo> {
   const group = (tree.color ?? {}) as Record<string, Record<string, Leaf>>
   const out: Record<string, FamilyInfo> = {}
@@ -259,7 +259,7 @@ export function familyPalette(tree: TokenTree): Record<string, FamilyInfo> {
 
 export interface FamilyMatch { family: string; distance: number }
 
-/** Familia cuyo paso 9 está más cerca del hex. distance 0 = exacta; ~30 o más = muy aproximada. */
+/** Family whose step 9 is closest to the hex. distance 0 = exact; ~30 or more = very approximate. */
 export function nearestFamily(hex: string, palette: Record<string, FamilyInfo>): FamilyMatch {
   const target = hexToLab(hex)
   let best: FamilyMatch | null = null
@@ -268,6 +268,6 @@ export function nearestFamily(hex: string, palette: Record<string, FamilyInfo>):
     const distance = Math.hypot(target[0] - l[0], target[1] - l[1], target[2] - l[2])
     if (!best || distance < best.distance) best = { family, distance }
   }
-  if (!best) throw new Error('No hay familias de color en el manifest')
+  if (!best) throw new Error('There are no color families in the manifest')
   return best
 }

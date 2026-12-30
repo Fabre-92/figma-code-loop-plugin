@@ -1,6 +1,6 @@
-// Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
-// descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
-// Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
+// Component set generator (approach B): builds the component with the Plugin API from a
+// descriptor + the variables already in the document, and BINDS each visual property to its variable.
+// Takes the API as a parameter (like color-import.ts) so it can be tested in Node with a fake Figma.
 import { generateBlockquoteComponent, generateProgressComponent, generateSkeletonComponent } from './block-gen'
 import { generateCardComponent } from './card-gen'
 import { generateCheckComponent } from './check-gen'
@@ -17,7 +17,7 @@ import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescript
 
 export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'createVector' | 'createEllipse' | 'createRectangle' | 'createFrame' | 'loadFontAsync' | 'getLocalTextStylesAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
 
-/** Marca en el component set para reconocerlo luego (regenerar, y en la Fase 3 relacionarlo con el código). */
+/** Mark on the component set to recognize it later (regenerate, and in Phase 3 relate it to the code). */
 export const CODELOOP_KEY = 'codeloop-component'
 
 export interface GenerateResult { name: string; variants: number; roles: string[]; rolesCollection: string }
@@ -53,9 +53,9 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)
-  roles = rolesFor(d, roles) // los que de verdad se generan (el descriptor puede limitarlos)
+  roles = rolesFor(d, roles) // the ones actually generated (the descriptor can limit them)
 
-  // 1) Variables disponibles en el documento, indexadas por "Colección:nombre".
+  // 1) Variables available in the document, indexed by "Collection:name".
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const variables = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
   const index = new Map<string, Resolved>()
@@ -67,34 +67,34 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     }
   const physical = (r: VarRef) => `${r.collection === ROLES_LOGICAL ? rolesCollection : r.collection}:${r.name}`
 
-  // 2) Todo o nada: si falta alguna variable, avisamos ANTES de crear un solo nodo.
+  // 2) All or nothing: if any variable is missing, say so BEFORE creating a single node.
   const missing = requiredRefs(plans).map(physical).filter((k) => !index.has(k)).map((k) => k.replace(':', '/'))
   if (missing.length)
-    throw new Error(`Faltan ${missing.length} variables: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}. Importa los tokens y aplica la escala antes de generar.`)
+    throw new Error(`${missing.length} variables are missing: ${missing.slice(0, 10).join(', ')}${missing.length > 10 ? '…' : ''}. Import the tokens and apply the scale before generating.`)
   const get = (r: VarRef) => index.get(physical(r))!
 
-  // Estilos de texto: también todo o nada (se listan los que faltan antes de crear un solo nodo).
+  // Text styles: also all or nothing (missing ones are listed before creating a single node).
   const textStyles = new Map((await api.getLocalTextStylesAsync()).map((st) => [st.name, st]))
   const missingStyles = [...new Set(plans.map((p) => p.textStyle).filter(Boolean))].filter((n) => !textStyles.has(n))
-  if (missingStyles.length) throw new Error(`Faltan estilos de texto: ${missingStyles.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (missingStyles.length) throw new Error(`Missing text styles: ${missingStyles.join(', ')}. Click "Generate text styles" first.`)
 
-  // 3) No se pisa un componente ya generado (podría tener instancias en uso): hay que borrarlo a mano.
+  // 3) An already generated component is not overwritten (it may have instances in use): delete it by hand.
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
-  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${d.name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
 
   const font = d.iconOnly ? null : { family: d.text.fontFamily, style: d.text.fontStyle }
   if (font) await api.loadFontAsync(font)
 
-  // 4) Una variante = un componente con auto layout, todo ligado a variables.
+  // 4) One variant = one component with auto layout, everything bound to variables.
   const components: ComponentNode[] = []
   const bound: { text: TextNode; property: string; characters: string }[] = []
   for (const p of plans) {
     const c = api.createComponent()
     c.name = p.name
     c.layoutMode = 'HORIZONTAL'
-    c.primaryAxisSizingMode = d.width ? 'FIXED' : 'AUTO' // ancho fijo, o ajustado al texto
+    c.primaryAxisSizingMode = d.width ? 'FIXED' : 'AUTO' // fixed width, or hugging the text
     const heightPx = d.sizes[p.size].heightPx
-    c.counterAxisSizingMode = p.height || heightPx ? 'FIXED' : 'AUTO' // altura ligada a una variable, fija, o ajustada al contenido
+    c.counterAxisSizingMode = p.height || heightPx ? 'FIXED' : 'AUTO' // height bound to a variable, fixed, or hugging content
     c.primaryAxisAlignItems = d.icon === 'chevron-down' ? 'SPACE_BETWEEN' : d.width ? 'MIN' : 'CENTER'
     c.counterAxisAlignItems = d.multiline ? 'MIN' : 'CENTER'
 
@@ -105,11 +105,11 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     } else if (heightPx) c.resizeWithoutConstraints(d.width ?? c.width, heightPx)
     else if (d.width) {
       c.resizeWithoutConstraints(d.width, c.height)
-      c.counterAxisSizingMode = 'AUTO' // redimensionar fija el alto: se vuelve a ajustar al contenido
+      c.counterAxisSizingMode = 'AUTO' // resizing fixes the height: set it to hug the content again
     }
     if (d.iconOnly) {
       c.primaryAxisSizingMode = 'FIXED'
-      c.setBoundVariable('width', get(p.height!).variable) // cuadrado
+      c.setBoundVariable('width', get(p.height!).variable) // square
     } else {
       c.setBoundVariable('paddingLeft', get(p.paddingX).variable)
       c.setBoundVariable('paddingRight', get(p.paddingX).variable)
@@ -120,7 +120,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
       c.setBoundVariable('itemSpacing', get(p.gap).variable)
     }
     for (const corner of CORNERS) c.setBoundVariable(corner, get(p.radius).variable)
-    // Relleno y/o borde (el outline solo tiene borde); el borde va hacia dentro, como el inset de Radix.
+    // Fill and/or border (outline only has a border); the border goes inside, like the Radix inset.
     c.fills = p.fill ? [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.fill).variable)] : []
     if (p.stroke) {
       c.strokes = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.stroke).variable)]
@@ -135,11 +135,11 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
       text.fontName = font
       const content = (p.state && d.text.byState?.[p.state]) || d.text
       text.characters = content.characters
-      await text.setTextStyleIdAsync(textStyles.get(p.textStyle)!.id) // tamaño, interlineado, espaciado y peso ligados a variables
+      await text.setTextStyleIdAsync(textStyles.get(p.textStyle)!.id) // size, line height, spacing and weight bound to variables
       text.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
       c.appendChild(text)
       if (d.multiline) {
-        text.layoutSizingHorizontal = 'FILL' // solo se puede tras meterlo en el auto layout
+        text.layoutSizingHorizontal = 'FILL' // only possible after adding it to the auto layout
         text.textAutoResize = 'HEIGHT'
       }
       if (content.property) bound.push({ text, property: content.property, characters: content.characters })
@@ -152,7 +152,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     components.push(c)
   }
 
-  // 5) Unirlos: Figma crea las variant properties a partir de los nombres ("Variant=solid, Size=2, Color=primary").
+  // 5) Combine them: Figma creates the variant properties from the names ("Variant=solid, Size=2, Color=primary").
   const set = api.combineAsVariants(components, api.currentPage)
   set.name = d.name
   set.setPluginData(CODELOOP_KEY, d.name)
@@ -163,15 +163,15 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     b.text.componentPropertyReferences = { characters: key }
   }
 
-  // 6) Cuadrícula: una columna por rol, una fila por variante × tamaño.
-  const cols = roles.length * (d.props.state?.values.length ?? 1) // estados y roles en columnas; variante × tamaño en filas
+  // 6) Grid: one column per role, one row per variant × size.
+  const cols = roles.length * (d.props.state?.values.length ?? 1) // states and roles in columns; variant × size in rows
   layoutGrid(set, plans.map((p) => p.name), cols)
   api.viewport.scrollAndZoomIntoView([set])
 
   return { name: d.name, variants: plans.length, roles: [...roles], rolesCollection }
 }
 
-/** Vector de solo trazo (flecha, más…) dentro de `parent`. */
+/** Stroke-only vector (chevron, plus…) inside `parent`. */
 function stroked(api: FigmaApi, parent: ComponentNode | FrameNode, name: string, data: string, paint: SolidPaint) {
   const v = api.createVector()
   v.name = name
@@ -185,7 +185,7 @@ function stroked(api: FigmaApi, parent: ComponentNode | FrameNode, name: string,
   return v
 }
 
-/** Icono ⓘ de 16 px: círculo, palo y punto, todo con el color del texto. */
+/** 16 px ⓘ icon: circle, stem and dot, all in the text color. */
 function infoIcon(api: FigmaApi, ink: () => SolidPaint) {
   const icon = api.createFrame()
   icon.name = 'Icon'
@@ -211,7 +211,7 @@ function infoIcon(api: FigmaApi, ink: () => SolidPaint) {
   return icon
 }
 
-/** Coloca las variantes en cuadrícula, en el orden de `names`, y ajusta el tamaño del set. */
+/** Lays the variants out in a grid, in the order of `names`, and resizes the set. */
 export function layoutGrid(set: ComponentSetNode, names: readonly string[], cols: number) {
   const byName = new Map(set.children.map((ch) => [ch.name, ch as ComponentNode]))
   const nodes = names.map((n) => byName.get(n)!)

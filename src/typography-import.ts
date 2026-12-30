@@ -1,10 +1,10 @@
-// Tipografía: variables numéricas (colección `Typography`) + estilos de texto ligados a ellas.
-// Recibe la API de Figma por parámetro (como color-import.ts) para probarse en Node con una Figma simulada.
+// Typography: numeric variables (`Typography` collection) + text styles bound to them.
+// Takes the Figma API as a parameter (like color-import.ts) to be tested in Node with a fake Figma.
 import { flattenTypography, type TokenTree } from './tokens'
 
 export type TypographyApi = Pick<PluginAPI, 'variables' | 'createTextStyle' | 'getLocalTextStylesAsync' | 'loadFontAsync'>
 
-/** Solo Inter (decisión del proyecto). El estilo de la fuente sale del peso. */
+/** Inter only (project decision). The font style comes from the weight. */
 export const FONT_FAMILY = 'Inter'
 export const WEIGHT_STYLES = { regular: 'Regular', medium: 'Medium', bold: 'Bold' } as const
 export const COLLECTION = 'Typography'
@@ -12,7 +12,7 @@ const STEPS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 
 export interface TextStyleDef { name: string; family: string; style: string; fontSize: string; lineHeight: string; letterSpacing: string; weight: string }
 
-/** Text/N/<Peso> (interlineado de texto) y Heading/N/<Peso> (interlineado propio de heading): referencias a variables de Typography. */
+/** Text/N/<Weight> (text line height) and Heading/N/<Weight> (heading's own line height): references to Typography variables. */
 export function textStyleDefs(): TextStyleDef[] {
   const out: TextStyleDef[] = []
   for (const [group, lineHeight] of [['Text', 'line-height'], ['Heading', 'heading-line-height']])
@@ -28,12 +28,12 @@ const SCOPES: Record<string, VariableScope[]> = {
 
 export async function importTypography(api: TypographyApi, tree: TokenTree) {
   const vars = flattenTypography(tree)
-  if (vars.length === 0) return { created: 0, updated: 0, collections: [] as string[], notes: ['Sin tipografía en el manifest (¿manifest antiguo?): no se crearon variables ni estilos de texto.'] }
+  if (vars.length === 0) return { created: 0, updated: 0, collections: [] as string[], notes: ['No typography in the manifest (old manifest?): no variables or text styles were created.'] }
   let created = 0
   let updated = 0
   const notes: string[] = []
 
-  // 1) Variables (una colección, un modo). Idempotente: si existe se actualiza, nunca se borra nada.
+  // 1) Variables (one collection, one mode). Idempotent: existing ones are updated, nothing is ever deleted.
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   let col = collections.find((c) => c.name === COLLECTION)
   if (!col) {
@@ -62,28 +62,28 @@ export async function importTypography(api: TypographyApi, tree: TokenTree) {
 }
 
 /**
- * Estilos de texto a partir de las variables que YA existen en la colección `Typography` (no usa la red).
- * Fuente literal (Inter); tamaño, interlineado, espaciado y peso LIGADOS a las variables. Idempotente: no borra nada.
+ * Text styles from the variables ALREADY in the `Typography` collection (no network).
+ * Literal font (Inter); size, line height, spacing and weight BOUND to the variables. Idempotent: deletes nothing.
  */
 export async function generateTextStyles(api: TypographyApi) {
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const col = collections.find((c) => c.name === COLLECTION)
-  if (!col) throw new Error('No existe la colección "Typography": pulsa antes "Importar tokens del repo".')
+  if (!col) throw new Error('The "Typography" collection does not exist: click "Import tokens from the repo" first.')
   const modeId = col.modes[0].modeId
   const byName = new Map<string, Variable>(
     (await api.variables.getLocalVariablesAsync('FLOAT')).filter((v) => v.variableCollectionId === col.id).map((v) => [v.name, v]),
   )
   const notes: string[] = []
-  // 2) Estilos de texto: fuente literal (Inter) y tamaño / interlineado / espaciado / peso LIGADOS a las variables.
+  // 2) Text styles: literal font (Inter) with size / line height / spacing / weight BOUND to the variables.
   const defs = textStyleDefs()
   const missing = defs.flatMap((d) => [d.fontSize, d.lineHeight, d.letterSpacing, d.weight]).filter((n) => !byName.has(n))
-  if (missing.length) throw new Error(`Faltan variables de tipografía: ${[...new Set(missing)].slice(0, 8).join(', ')}. Pulsa antes "Importar tokens del repo".`)
+  if (missing.length) throw new Error(`Missing typography variables: ${[...new Set(missing)].slice(0, 8).join(', ')}. Click "Import tokens from the repo" first.`)
   await Promise.all(Object.values(WEIGHT_STYLES).map((style) => api.loadFontAsync({ family: FONT_FAMILY, style })))
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   let weightUnbound = false
   let styleCreated = 0
   let styleUpdated = 0
-  // Antes Heading solo tenía bold y se llamaba "Heading/N": se renombra (mismo estilo, las capas que lo usan no cambian).
+  // Heading used to be bold only, named "Heading/N": it is renamed (same style, layers using it don't change).
   for (const n of STEPS) {
     const old = styles.get(`Heading/${n}`)
     if (!old || styles.has(`Heading/${n}/Bold`)) continue
@@ -110,10 +110,10 @@ export async function generateTextStyles(api: TypographyApi) {
     try {
       s.setBoundVariable('fontWeight', byName.get(d.weight)!)
     } catch {
-      weightUnbound = true // el peso queda fijo en el estilo (Regular/Medium/Bold); el resto sigue ligado
+      weightUnbound = true // the weight stays fixed in the style (Regular/Medium/Bold); the rest stays bound
     }
   }
-  if (weightUnbound) notes.push('El peso no se pudo ligar a una variable: queda fijo en cada estilo.')
-  notes.push(`Tipografía: ${defs.length} estilos de texto (${styleCreated} nuevos, ${styleUpdated} actualizados), solo ${FONT_FAMILY}.`)
+  if (weightUnbound) notes.push('The weight could not be bound to a variable: it stays fixed in each style.')
+  notes.push(`Typography: ${defs.length} text styles (${styleCreated} new, ${styleUpdated} updated), ${FONT_FAMILY} only.`)
   return { created: styleCreated, updated: styleUpdated, total: defs.length, notes }
 }

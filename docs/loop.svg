@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="560" viewBox="0 0 1300 560" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" role="img" aria-label="Figma and code loop: tokens and descriptors go from the repository to Figma; editable changes return as a reviewed pull request.">
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#606060"/></marker></defs>
+<rect width="1300" height="560" rx="16" fill="#111111"/>
+<rect x="40" y="40" width="300" height="380" rx="12" fill="#191919" stroke="#ffffff2c"/>
+<text x="60" y="68" font-size="16" font-weight="700" fill="#eeeeee" text-anchor="start" dominant-baseline="central">Repository</text>
+<text x="60" y="90" font-size="12" font-weight="400" fill="#b4b4b4" text-anchor="start" dominant-baseline="central">Source of truth</text>
+<rect x="460" y="40" width="800" height="300" rx="12" fill="#191919" stroke="#ffffff2c"/>
+<text x="480" y="68" font-size="16" font-weight="700" fill="#eeeeee" text-anchor="start" dominant-baseline="central">Figma</text>
+<path d="M310 138 H956" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M310 328 C400 328 405 248 496 248" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M760 240 C860 236 940 204 1000 168" fill="none" stroke="#606060" stroke-width="1.5"/>
+<path d="M630 276 V396" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M720 428 H756" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1000 428 H1116" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1190 456 V508 Q1190 520 1178 520 H202 Q190 520 190 508 V424" fill="none" stroke="#606060" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="70" y="110" width="240" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="190.0" y="138.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">descriptors/*.json</text>
+<rect x="70" y="300" width="240" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="190.0" y="328.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">tokens/tokens.json</text>
+<rect x="960" y="110" width="240" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="1080.0" y="138.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">Component sets</text>
+<rect x="500" y="220" width="260" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="630.0" y="248.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">Variables and text styles</text>
+<rect x="520" y="400" width="200" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="620.0" y="428.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">List of changes</text>
+<rect x="760" y="400" width="240" height="56" rx="8" fill="#222222" stroke="#ffffff3b"/>
+<text x="880.0" y="428.0" font-size="14" font-weight="500" fill="#eeeeee" text-anchor="middle" dominant-baseline="central">Local service + Claude</text>
+<rect x="1120" y="400" width="140" height="56" rx="8" fill="#3e63dd"/>
+<text x="1190.0" y="428.0" font-size="14" font-weight="500" fill="#ffffff" text-anchor="middle" dominant-baseline="central">Pull Request</text>
+<rect x="522.0" y="126" width="76" height="24" rx="6" fill="#111111"/>
+<rect x="522.0" y="126" width="76" height="24" rx="6" fill="#2f62ff3c"/>
+<text x="560" y="138" font-size="12" font-weight="500" fill="#9eb1ffff" text-anchor="middle" dominant-baseline="central">generate</text>
+<rect x="373.0" y="276" width="62" height="24" rx="6" fill="#111111"/>
+<rect x="373.0" y="276" width="62" height="24" rx="6" fill="#2f62ff3c"/>
+<text x="404" y="288" font-size="12" font-weight="500" fill="#9eb1ffff" text-anchor="middle" dominant-baseline="central">import</text>
+<rect x="546.0" y="358" width="168" height="24" rx="6" fill="#111111"/>
+<rect x="546.0" y="358" width="168" height="24" rx="6" fill="#2f62ff3c"/>
+<text x="630" y="370" font-size="12" font-weight="500" fill="#9eb1ffff" text-anchor="middle" dominant-baseline="central">compare (editable only)</text>
+<rect x="1010.0" y="416" width="100" height="24" rx="6" fill="#111111"/>
+<rect x="1010.0" y="416" width="100" height="24" rx="6" fill="#2f62ff3c"/>
+<text x="1060" y="428" font-size="12" font-weight="500" fill="#9eb1ffff" text-anchor="middle" dominant-baseline="central">verified patch</text>
+<rect x="602.0" y="508" width="176" height="24" rx="6" fill="#111111"/>
+<rect x="602.0" y="508" width="176" height="24" rx="6" fill="#2f62ff3c"/>
+<text x="690" y="520" font-size="12" font-weight="500" fill="#9eb1ffff" text-anchor="middle" dominant-baseline="central">human review and merge</text>
+</svg>

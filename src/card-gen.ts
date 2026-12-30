@@ -1,5 +1,5 @@
-// Tarjetas seleccionables (Checkbox Card y Radio Card): size × checked × state × color, con título y
-// descripción editables. Checkbox lleva una casilla a la derecha; Radio marca la elegida con el borde.
+// Selectable cards (Checkbox Card and Radio Card): size × checked × state × color, with an editable title and
+// description. Checkbox has a box on the right; Radio marks the chosen one with the border.
 import { MARKS, scale } from './check-gen'
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
@@ -17,7 +17,7 @@ export interface CardDescriptor {
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 const PADDINGS = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'] as const
 
-/** Colores de una tarjeta según su estado (nombres de variable dentro de la colección de roles). */
+/** Colors of a card depending on its state (variable names inside the roles collection). */
 export function cardLook(control: CardDescriptor['control'], role: string, checked: boolean, state: string) {
   const off = state === 'disabled'
   const selected = control === 'radio' && checked
@@ -35,7 +35,7 @@ export function cardLook(control: CardDescriptor['control'], role: string, check
 export function expandCards(d: CardDescriptor, activeRoles: readonly string[]) {
   const p = d?.props
   if (!d?.name || !d.width || !d.fontFamily || !['checkbox', 'radio'].includes(d.control) || !p?.size?.values?.length || !p.checked?.values?.length || !p.state?.values?.length)
-    throw new Error('Descriptor de tarjeta no válido: faltan name, control, width, fontFamily o props')
+    throw new Error('Invalid card descriptor: name, control, width, fontFamily or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = []
   for (const size of p.size.values)
@@ -43,7 +43,7 @@ export function expandCards(d: CardDescriptor, activeRoles: readonly string[]) {
       for (const state of p.state.values)
         for (const role of roles) {
           const s = d.sizes[size]
-          if (!s) throw new Error(`Descriptor de tarjeta: falta sizes.${size}`)
+          if (!s) throw new Error(`Card descriptor: sizes.${size} is missing`)
           plans.push({
             name: `Size=${size}, Checked=${checked}, State=${state}, Color=${role}`,
             padding: parseRef(s.padding), gap: parseRef(s.gap), radius: parseRef(s.radius), boxRadius: parseRef(s.boxRadius), box: s.box, textStyle: s.textStyle,
@@ -57,7 +57,7 @@ export async function generateCardComponent(api: FigmaApi, descriptor: unknown, 
   const d = descriptor as CardDescriptor
   const { roles, plans } = expandCards(d, activeRoles)
 
-  // Todo o nada: variables y estilos se comprueban ANTES de crear un solo nodo.
+  // All or nothing: variables and styles are checked BEFORE creating a single node.
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
   const index = new Map<string, Variable>()
@@ -68,12 +68,12 @@ export async function generateCardComponent(api: FigmaApi, descriptor: unknown, 
     ...[p.look.fill, p.look.border, p.look.title, p.look.description, p.look.box?.fill, p.look.box?.stroke, p.look.box?.mark].filter((n): n is string => !!n).map(colorKey),
   ])
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.flatMap((p) => [`${p.textStyle}/Medium`, `${p.textStyle}/Regular`]))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
-  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${d.name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
   for (const style of ['Regular', 'Medium']) await api.loadFontAsync({ family: d.fontFamily, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(colorKey(n))!)
@@ -85,10 +85,10 @@ export async function generateCardComponent(api: FigmaApi, descriptor: unknown, 
     c.name = p.name
     c.layoutMode = 'HORIZONTAL'
     c.primaryAxisSizingMode = 'FIXED'
-    c.counterAxisSizingMode = 'AUTO' // la altura la dicta el texto
+    c.counterAxisSizingMode = 'AUTO' // the text sets the height
     c.counterAxisAlignItems = 'CENTER'
     c.resizeWithoutConstraints(d.width, 64)
-    c.counterAxisSizingMode = 'AUTO' // redimensionar la fija: se vuelve a ajustar al contenido
+    c.counterAxisSizingMode = 'AUTO' // resizing fixes it: set it to hug the content again
     for (const k of PADDINGS) c.setBoundVariable(k, variable(p.padding))
     c.setBoundVariable('itemSpacing', variable(p.gap))
     for (const corner of CORNERS) c.setBoundVariable(corner, variable(p.radius))
@@ -105,8 +105,8 @@ export async function generateCardComponent(api: FigmaApi, descriptor: unknown, 
     column.layoutSizingHorizontal = 'FILL'
     column.fills = []
     for (const [property, style, color, characters] of [
-      ['Title', 'Medium', p.look.title, 'Título'],
-      ['Description', 'Regular', p.look.description, 'Descripción de la opción'],
+      ['Title', 'Medium', p.look.title, 'Title'],
+      ['Description', 'Regular', p.look.description, 'Option description'],
     ]) {
       const text = api.createText()
       text.name = property
@@ -153,7 +153,7 @@ export async function generateCardComponent(api: FigmaApi, descriptor: unknown, 
   set.name = d.name
   set.setPluginData(CODELOOP_KEY, d.name)
   const keys = new Map<string, string>()
-  const defaults: Record<string, string> = { Title: 'Título', Description: 'Descripción de la opción' }
+  const defaults: Record<string, string> = { Title: 'Title', Description: 'Option description' }
   for (const b of bound) {
     let key = keys.get(b.property)
     if (!key) keys.set(b.property, (key = set.addComponentProperty(b.property, 'TEXT', defaults[b.property])))

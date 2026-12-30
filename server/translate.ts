@@ -1,8 +1,8 @@
-// Traduce el diff de Figma a un parche: pide las sustituciones a la IA y las verifica antes de devolverlas.
+// Translates the Figma diff into a patch: asks the AI for the replacements and verifies them before returning.
 import { applyEdits, checkChanges, EDITABLE_FILES, lineDiff, verifyPatch, type Change, type Edit, type Files } from './patch.ts'
 
 export interface Proposal { summary: string; edits: Edit[] }
-/** Quién propone el parche: Claude (claude.ts) o el simulado (mock.ts). */
+/** Who proposes the patch: Claude (claude.ts) or the mock (mock.ts). */
 export type Proposer = (changes: Change[], files: Files) => Promise<Proposal>
 
 export interface PatchResult { summary: string; changes: Change[]; files: { file: string; diff: string; after: string }[] }

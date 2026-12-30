@@ -1,10 +1,10 @@
-// Importador de color. Recibe la API de Variables como parámetro para poder probarlo
-// en Node con una Figma simulada (incluido el límite de modos de cada plan).
+// Color importer. Takes the Variables API as a parameter so it can be tested
+// in Node with a fake Figma (including each plan's mode limit).
 import type { FlatColor } from './tokens'
 
 export type VariablesApi = typeof figma.variables
 
-/** Una colección de color con sus variables por nombre ("indigo/9"): es a lo que apuntan los alias de los roles. */
+/** A color collection with its variables by name ("indigo/9"): this is what the role aliases point to. */
 export interface ColorTarget {
   collection: VariableCollection
   variables: Map<string, Variable>
@@ -18,21 +18,21 @@ export interface ColorImportResult {
   targets: ColorTarget[]
 }
 
-/** Figma responde "Limited to N modes only" cuando el plan no permite más modos por colección. */
+/** Figma answers "Limited to N modes only" when the plan allows no more modes per collection. */
 const isModeLimit = (e: unknown) => /limited to \d+ modes?/i.test(e instanceof Error ? e.message : String(e))
 
 type Slot = { modeId: string; key: 'light' | 'dark' }
 
-/** Qué tema(s) importar: ambos (como modos), solo Light o solo Dark. */
+/** Which theme(s) to import: both (as modes), Light only or Dark only. */
 export type ColorTheme = 'both' | 'light' | 'dark'
 export const COLOR_THEMES: readonly ColorTheme[] = ['both', 'light', 'dark']
 
 /**
  * theme = 'both':
- *   plan con varios modos -> una colección "Color" con modos Light y Dark.
- *   plan de 1 modo        -> dos colecciones, "Color Light" y "Color Dark", de un modo cada una.
- * theme = 'light' | 'dark': solo "Color Light" o solo "Color Dark" (1 modo; no toca "Color").
- * Idempotente: se busca por colección + nombre de variable.
+ *   plan with several modes -> one "Color" collection with Light and Dark modes.
+ *   1-mode plan             -> two collections, "Color Light" and "Color Dark", with one mode each.
+ * theme = 'light' | 'dark': only "Color Light" or only "Color Dark" (1 mode; does not touch "Color").
+ * Idempotent: looked up by collection + variable name.
  */
 export async function importColorTokens(
   api: VariablesApi,
@@ -54,10 +54,10 @@ export async function importColorTokens(
     return { collection, created }
   }
 
-  // --- Destinos: [colección, modos que recibe] ---
+  // --- Targets: [collection, modes it receives] ---
   const targets: { collection: VariableCollection; slots: Slot[] }[] = []
 
-  // Una colección de un solo modo ("Color Light" / "Color Dark").
+  // A single-mode collection ("Color Light" / "Color Dark").
   const singleThemeTarget = (key: 'light' | 'dark') => {
     const label = key === 'light' ? 'Light' : 'Dark'
     const { collection, created } = ensure(`Color ${label}`)
@@ -68,11 +68,11 @@ export async function importColorTokens(
   if (theme !== 'both') {
     targets.push(singleThemeTarget(theme))
   } else {
-    // 1) ¿Caben los dos modos en una sola colección?
+    // 1) Do both modes fit in one collection?
     const { collection: single, created: singleCreated } = ensure('Color')
     let lightModeId = single.modes.find((m) => m.name === 'Light')?.modeId
     if (!lightModeId) {
-      if (!singleCreated) throw new Error('La colección "Color" existe pero no tiene un modo llamado "Light"')
+      if (!singleCreated) throw new Error('The "Color" collection exists but has no mode called "Light"')
       lightModeId = single.modes[0].modeId
       single.renameMode(lightModeId, 'Light')
     }
@@ -83,24 +83,24 @@ export async function importColorTokens(
       } catch (e) {
         if (!isModeLimit(e)) throw e
         if (singleCreated) {
-          single.remove() // la acabamos de crear y está vacía: no dejamos basura
+          single.remove() // we have just created it and it is empty: leave no junk
           collections.splice(collections.indexOf(single), 1)
         } else {
-          notes.push('Sobra una colección "Color" de un solo modo (de un intento anterior): puedes borrarla si está vacía.')
+          notes.push('There is a leftover single-mode "Color" collection (from an earlier attempt): you can delete it if it is empty.')
         }
       }
     }
 
-    // 2) Destinos
+    // 2) Targets
     if (darkModeId) {
       targets.push({ collection: single, slots: [{ modeId: lightModeId, key: 'light' }, { modeId: darkModeId, key: 'dark' }] })
     } else {
-      notes.push('Tu plan de Figma permite 1 modo por colección: el color Light y Dark va en dos colecciones ("Color Light" y "Color Dark").')
+      notes.push('Your Figma plan allows 1 mode per collection: Light and Dark colors go in two collections ("Color Light" and "Color Dark").')
       targets.push(singleThemeTarget('light'), singleThemeTarget('dark'))
     }
   }
 
-  // --- 3) Variables: una sola consulta y búsqueda en memoria (son cientos) ---
+  // --- 3) Variables: a single query and in-memory lookup (there are hundreds) ---
   const allColorVars = await api.getLocalVariablesAsync('COLOR')
   let created = 0
   let updated = 0

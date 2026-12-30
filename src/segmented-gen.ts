@@ -1,5 +1,5 @@
-// Segmented Control: size × items × selected. Opciones a partes iguales; la elegida lleva una pastilla
-// y el texto en Medium. Solo usa el rol neutral (en Radix no tiene color).
+// Segmented Control: size × items × selected. Equal-width options; the selected one gets a pill
+// and Medium text. Uses only the neutral role (it has no color in Radix).
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef } from './descriptor'
 
@@ -18,13 +18,13 @@ const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomR
 export function expandSegmented(d: SegmentedDescriptor) {
   const p = d?.props
   if (!d?.name || !d.itemWidth || !d.fontFamily || !d.colors || !p?.size?.values?.length || !p.items?.values?.length)
-    throw new Error('Descriptor de segmented control no válido: faltan name, itemWidth, fontFamily, colors o props')
+    throw new Error('Invalid segmented control descriptor: name, itemWidth, fontFamily, colors or props are missing')
   const plans = []
   for (const size of p.size.values)
     for (const items of p.items.values)
       for (let selected = 1; selected <= Number(items); selected++) {
         const s = d.sizes[size]
-        if (!s) throw new Error(`Descriptor de segmented control: falta sizes.${size}`)
+        if (!s) throw new Error(`Segmented control descriptor: sizes.${size} is missing`)
         plans.push({ name: `Size=${size}, Items=${items}, Selected=${selected}`, items: Number(items), selected, height: parseRef(s.height), radius: parseRef(s.radius), textStyle: s.textStyle })
       }
   return plans
@@ -34,7 +34,7 @@ export async function generateSegmentedComponent(api: FigmaApi, descriptor: unkn
   const d = descriptor as SegmentedDescriptor
   const plans = expandSegmented(d)
 
-  // Todo o nada: variables y estilos se comprueban ANTES de crear un solo nodo.
+  // All or nothing: variables and styles are checked BEFORE creating a single node.
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
   const index = new Map<string, Variable>()
@@ -42,12 +42,12 @@ export async function generateSegmentedComponent(api: FigmaApi, descriptor: unkn
   const colorKey = (n: string) => `${rolesCollection}/${n}`
   const needed = [...Object.values(d.colors).map(colorKey), ...plans.flatMap((p) => [p.height, p.radius].map((r) => `${r.collection}/${r.name}`))]
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.flatMap((p) => [`${p.textStyle}/Regular`, `${p.textStyle}/Medium`]))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
-  if (existing) throw new Error(`Ya existe un componente "${d.name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${d.name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
   for (const style of ['Regular', 'Medium']) await api.loadFontAsync({ family: d.fontFamily, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(colorKey(n))!)
@@ -73,7 +73,7 @@ export async function generateSegmentedComponent(api: FigmaApi, descriptor: unkn
       item.layoutMode = 'HORIZONTAL'
       item.primaryAxisAlignItems = 'CENTER'
       item.counterAxisAlignItems = 'CENTER'
-      item.layoutSizingHorizontal = 'FILL' // partes iguales
+      item.layoutSizingHorizontal = 'FILL' // equal widths
       item.layoutSizingVertical = 'FILL'
       round(item)
       item.fills = on ? [paint(d.colors.indicator)] : []
@@ -102,7 +102,7 @@ export async function generateSegmentedComponent(api: FigmaApi, descriptor: unkn
     if (!key) keys.set(b.item, (key = set.addComponentProperty(`Item ${b.item}`, 'TEXT', `Item ${b.item}`)))
     b.text.componentPropertyReferences = { characters: key }
   }
-  layoutGrid(set, plans.map((p) => p.name), plans.length / d.props.size.values.length) // una fila por tamaño
+  layoutGrid(set, plans.map((p) => p.name), plans.length / d.props.size.values.length) // one row per size
   api.viewport.scrollAndZoomIntoView([set])
   return { name: d.name, variants: plans.length, roles: ['neutral'], rolesCollection }
 }

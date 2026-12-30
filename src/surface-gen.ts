@@ -1,4 +1,4 @@
-// Card (superficie con título y descripción, solo neutra) y Separator (línea de 1 px).
+// Card (surface with title and description, neutral only) and Separator (1 px line).
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -32,11 +32,11 @@ async function variableIndex(api: FigmaApi) {
 }
 function assertAll(index: Map<string, Variable>, needed: string[]) {
   const missing = [...new Set(needed)].filter((k) => !index.has(k))
-  if (missing.length) throw new Error(`Faltan variables: ${missing.slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables: ${missing.slice(0, 8).join(', ')}. Import the tokens and apply the scale before generating.`)
 }
 function assertNew(api: FigmaApi, name: string) {
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
-  if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
 }
 const painter = (api: FigmaApi, index: Map<string, Variable>, collection: string) => (name: string) =>
   api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(`${collection}/${name}`)!)
@@ -44,11 +44,11 @@ const painter = (api: FigmaApi, index: Map<string, Variable>, collection: string
 export async function generateSurfaceComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as SurfaceDescriptor
   if (!d?.name || !d.width || !d.fontFamily || !d.colors || !d.props?.variant?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de superficie no válido: faltan name, width, fontFamily, colors o props')
+    throw new Error('Invalid surface descriptor: name, width, fontFamily, colors or props are missing')
   const plans = d.props.variant.values.flatMap((variant) => d.props.size.values.map((size) => {
     const s = d.sizes[size]
     const look = d.variants[variant]
-    if (!s || !look) throw new Error(`Descriptor de ${d.name}: falta variants.${variant} o sizes.${size}`)
+    if (!s || !look) throw new Error(`${d.name} descriptor: variants.${variant} or sizes.${size} is missing`)
     return { name: `Variant=${variant}, Size=${size}`, look, padding: parseRef(s.padding), gap: parseRef(s.gap), radius: parseRef(s.radius), textStyle: s.textStyle }
   }))
   const index = await variableIndex(api)
@@ -58,13 +58,13 @@ export async function generateSurfaceComponent(api: FigmaApi, descriptor: unknow
   ]))
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.flatMap((p) => [`${p.textStyle}/Medium`, `${p.textStyle}/Regular`]))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   assertNew(api, d.name)
   for (const style of ['Regular', 'Medium']) await api.loadFontAsync({ family: d.fontFamily, style })
 
   const paint = painter(api, index, rolesCollection)
   const texts: { text: TextNode; property: 'Title' | 'Description' }[] = []
-  const defaults = { Title: 'Título', Description: 'Descripción de la tarjeta' }
+  const defaults = { Title: 'Title', Description: 'Card description' }
   const components: ComponentNode[] = []
   for (const p of plans) {
     const variable = (r: { collection: string; name: string }) => index.get(`${r.collection}/${r.name}`)!
@@ -72,7 +72,7 @@ export async function generateSurfaceComponent(api: FigmaApi, descriptor: unknow
     c.name = p.name
     c.layoutMode = 'VERTICAL'
     c.resizeWithoutConstraints(d.width, 64)
-    c.primaryAxisSizingMode = 'AUTO' // tras redimensionar: la altura la dicta el texto
+    c.primaryAxisSizingMode = 'AUTO' // after resizing: the text sets the height
     c.counterAxisSizingMode = 'FIXED'
     for (const k of PADDINGS) c.setBoundVariable(k, variable(p.padding))
     c.setBoundVariable('itemSpacing', variable(p.gap))
@@ -110,11 +110,11 @@ export async function generateSurfaceComponent(api: FigmaApi, descriptor: unknow
 export async function generateSeparatorComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string, activeRoles: readonly string[]): Promise<GenerateResult> {
   const d = descriptor as SeparatorDescriptor
   if (!d?.name || !d.color || !d.lengths || !d.props?.orientation?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de separador no válido: faltan name, color, lengths o props')
+    throw new Error('Invalid separator descriptor: name, color, lengths or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = d.props.orientation.values.flatMap((orientation) => d.props.size.values.flatMap((size) => roles.map((role) => {
     const length = d.lengths[size]
-    if (!length) throw new Error(`Descriptor de ${d.name}: falta lengths.${size}`)
+    if (!length) throw new Error(`${d.name} descriptor: lengths.${size} is missing`)
     return { name: `Orientation=${orientation}, Size=${size}, Color=${role}`, vertical: orientation === 'vertical', length, color: parseRef(d.color, role).name }
   })))
   const index = await variableIndex(api)

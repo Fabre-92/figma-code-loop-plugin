@@ -1,10 +1,10 @@
-// Lee de Figma lo que hace falta para el diff (la única parte con la API; la comparación vive en diff.ts).
+// Reads from Figma what the diff needs (the only part using the API; the comparison lives in diff.ts).
 import { editableNumbers, type FigmaState } from './diff'
 import type { TokenTree } from './tokens'
 
 export type StateApi = Pick<PluginAPI, 'variables'>
 
-/** "indigo/9" → "indigo". Los alias de rol apuntan al paso 9 de una familia. */
+/** "indigo/9" → "indigo". Role aliases point to step 9 of a family. */
 export function familyOfVariableName(name: string): string | null {
   const m = /^([a-z][a-z0-9-]*)\/9$/.exec(name)
   return m ? m[1] : null
@@ -24,7 +24,7 @@ export async function readFigmaState(api: StateApi, tree: TokenTree): Promise<{ 
     if (typeof raw === 'number') numbers[`${t.collection}/${t.name}`] = raw
   }
 
-  // Roles: se lee UNA colección (Roles, o Roles Light si hay dos). Un rol = la variable "<rol>/9" y a quién apunta.
+  // Roles: ONE collection is read (Roles, or Roles Light if there are two). A role = the "<role>/9" variable and its target.
   const rolesCol = collections.find((c) => c.name === 'Roles') ?? collections.find((c) => c.name === 'Roles Light')
   const roles: FigmaState['roles'] = {}
   if (rolesCol) {
@@ -39,9 +39,9 @@ export async function readFigmaState(api: StateApi, tree: TokenTree): Promise<{ 
           families.add(target ? familyOfVariableName(target.name) : null)
         } else families.add(null)
       }
-      if (families.size > 1) warnings.push(`El rol «${m[1]}» apunta a familias distintas según el modo: se usa el primero`)
+      if (families.size > 1) warnings.push(`Role "${m[1]}" points to different families depending on the mode: the first one is used`)
       roles[m[1]] = [...families][0]
     }
-  } else warnings.push('No hay colección de roles en Figma: se omiten los roles')
+  } else warnings.push('There is no roles collection in Figma: roles are skipped')
   return { state: { numbers, roles, rolesCollection: rolesCol?.name }, warnings }
 }

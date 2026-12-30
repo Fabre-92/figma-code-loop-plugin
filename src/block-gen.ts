@@ -1,4 +1,4 @@
-// Skeleton (bloque gris de carga), Progress (barra con valor) y Blockquote (cita con barra lateral).
+// Skeleton (gray loading block), Progress (bar with a value) and Blockquote (quote with a side bar).
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -34,12 +34,12 @@ async function colorsOf(api: FigmaApi, collection: string, needed: string[]) {
   const col = (await api.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === collection)
   const colors = new Map((await api.variables.getLocalVariablesAsync('COLOR')).filter((v) => v.variableCollectionId === col?.id).map((v) => [v.name, v]))
   const missing = [...new Set(needed)].filter((n) => !colors.has(n))
-  if (missing.length) throw new Error(`Faltan variables en «${collection}»: ${missing.join(', ')}. Importa los tokens antes de generar.`)
+  if (missing.length) throw new Error(`Missing variables in "${collection}": ${missing.join(', ')}. Import the tokens before generating.`)
   return (name: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', colors.get(name)!)
 }
 function assertNew(api: FigmaApi, name: string) {
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
-  if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
+  if (existing) throw new Error(`A "${name}" component was already generated on this page ("${existing.name}"). Delete it to generate it again.`)
 }
 function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: number) {
   const names = components.map((c) => c.name)
@@ -51,7 +51,7 @@ function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: n
   return set
 }
 const need = <T>(value: T | undefined, what: string): T => {
-  if (value === undefined) throw new Error(`Descriptor no válido: falta ${what}`)
+  if (value === undefined) throw new Error(`Invalid descriptor: ${what} is missing`)
   return value
 }
 
@@ -123,10 +123,10 @@ export async function generateBlockquoteComponent(api: FigmaApi, descriptor: unk
   const space = (await api.variables.getLocalVariableCollectionsAsync()).find((c) => c.name === 'Space')
   const spaces = new Map((await api.variables.getLocalVariablesAsync('FLOAT')).filter((v) => v.variableCollectionId === space?.id).map((v) => [v.name, v]))
   const noSpace = [...new Set(plans.map((p) => p.padding.name))].filter((n) => !spaces.has(n))
-  if (noSpace.length) throw new Error(`Faltan variables: ${noSpace.map((n) => 'Space/' + n).join(', ')}. Aplica la escala antes de generar.`)
+  if (noSpace.length) throw new Error(`Missing variables: ${noSpace.map((n) => 'Space/' + n).join(', ')}. Apply the scale before generating.`)
   const styles = new Map((await api.getLocalTextStylesAsync()).map((s) => [s.name, s]))
   const noStyle = [...new Set(plans.map((p) => p.textStyle))].filter((n) => !styles.has(n))
-  if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
+  if (noStyle.length) throw new Error(`Missing text styles: ${noStyle.join(', ')}. Click "Generate text styles" first.`)
   assertNew(api, d.name)
   await api.loadFontAsync({ family: d.text.fontFamily, style: 'Regular' })
 
@@ -138,7 +138,7 @@ export async function generateBlockquoteComponent(api: FigmaApi, descriptor: unk
     c.layoutMode = 'HORIZONTAL'
     c.resizeWithoutConstraints(d.width, 40)
     c.primaryAxisSizingMode = 'FIXED'
-    c.counterAxisSizingMode = 'AUTO' // tras redimensionar: la altura la dicta el texto
+    c.counterAxisSizingMode = 'AUTO' // after resizing: the text sets the height
     c.setBoundVariable('paddingLeft', spaces.get(p.padding.name)!)
     c.fills = []
     c.strokes = [paint(p.bar)]

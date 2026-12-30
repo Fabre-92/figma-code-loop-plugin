@@ -1,4 +1,4 @@
-// Paneles flotantes: Dialog / Alert Dialog, Popover, Hover Card, Tooltip y la lista abierta de Select.
+// Floating panels: Dialog / Alert Dialog, Popover, Hover Card, Tooltip and the open Select list.
 import type { FigmaApi, GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 import { prepare, toSet } from './nav-gen'
@@ -54,7 +54,7 @@ const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomR
 const PADDINGS = ['paddingLeft', 'paddingRight', 'paddingTop', 'paddingBottom'] as const
 const SHADOW: DropShadowEffect = { type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.14 }, offset: { x: 0, y: 12 }, radius: 32, visible: true, blendMode: 'NORMAL' }
 
-/** Recoge los textos por nombre de propiedad y los expone en el panel del component set. */
+/** Collects texts by property name and exposes them in the component set panel. */
 function textProps() {
   const bound: { name: string; value: string; node: TextNode }[] = []
   return {
@@ -73,11 +73,11 @@ function textProps() {
 export async function generatePanelComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as PanelDescriptor
   if (!d?.name || !d.fontFamily || !d.content || !d.colors || !d.props?.size?.values?.length)
-    throw new Error('Descriptor de panel no válido: faltan name, fontFamily, content, colors o props')
+    throw new Error('Invalid panel descriptor: name, fontFamily, content, colors or props are missing')
   const c_ = Object.fromEntries(Object.entries(d.colors).map(([k, v]) => [k, parseRef(v).name]))
   const plans = d.props.size.values.map((size) => {
     const s = d.sizes[size]
-    if (!s) throw new Error(`Descriptor de ${d.name}: falta sizes.${size}`)
+    if (!s) throw new Error(`${d.name} descriptor: sizes.${size} is missing`)
     return { name: `Size=${size}`, s }
   })
   const floats = plans.flatMap(({ s }) => [s.padding, s.gap, s.radius, s.buttonHeight, s.buttonPadding, s.buttonRadius].filter((r): r is string => !!r).map((r) => parseRef(r)))
@@ -168,7 +168,7 @@ export async function generatePanelComponent(api: FigmaApi, descriptor: unknown,
   return { name: d.name, variants: components.length, roles: ['neutral'], rolesCollection }
 }
 
-/** `Side` es el lado del disparador en el que aparece el tooltip: la flecha apunta hacia el lado contrario. */
+/** `Side` is the side of the trigger where the tooltip appears: the arrow points the opposite way. */
 const ARROWS: Record<string, string> = {
   top: 'M 0 0 L 10 0 L 5 5 Z',
   bottom: 'M 0 5 L 5 0 L 10 5 Z',
@@ -179,9 +179,9 @@ const ARROWS: Record<string, string> = {
 export async function generateTooltipComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string): Promise<GenerateResult> {
   const d = descriptor as TooltipDescriptor
   if (!d?.name || !d.fontFamily || !d.content?.text || !d.colors || !d.props?.side?.values?.length)
-    throw new Error('Descriptor de tooltip no válido: faltan name, fontFamily, content, colors o props')
+    throw new Error('Invalid tooltip descriptor: name, fontFamily, content, colors or props are missing')
   const unknown = d.props.side.values.filter((s) => !ARROWS[s])
-  if (unknown.length) throw new Error(`Descriptor de ${d.name}: lado desconocido «${unknown.join(', ')}»`)
+  if (unknown.length) throw new Error(`${d.name} descriptor: unknown side "${unknown.join(', ')}"`)
   const fill = parseRef(d.colors.fill).name
   const ink = parseRef(d.colors.text).name
   const [px, py, radius] = [d.paddingX, d.paddingY, d.radius].map((r) => parseRef(r))
@@ -226,12 +226,12 @@ export async function generateTooltipComponent(api: FigmaApi, descriptor: unknow
 export async function generateSelectContentComponent(api: FigmaApi, descriptor: unknown, rolesCollection: string, activeRoles: readonly string[]): Promise<GenerateResult> {
   const d = descriptor as SelectContentDescriptor
   if (!d?.name || !d.width || !d.fontFamily || !d.items?.length || !d.colors || !d.props?.variant?.values?.length || !d.props.size?.values?.length)
-    throw new Error('Descriptor de select no válido: faltan name, width, fontFamily, items, colors o props')
+    throw new Error('Invalid select descriptor: name, width, fontFamily, items, colors or props are missing')
   const roles = rolesFor(d as unknown as ComponentDescriptor, activeRoles)
   const plans = d.props.variant.values.flatMap((variant) => d.props.size.values.flatMap((size) => roles.map((role) => {
     const v = d.variants[variant]
     const s = d.sizes[size]
-    if (!v || !s) throw new Error(`Descriptor de ${d.name}: falta variants.${variant} o sizes.${size}`)
+    if (!v || !s) throw new Error(`${d.name} descriptor: variants.${variant} or sizes.${size} is missing`)
     return {
       name: `Variant=${variant}, Size=${size}, Color=${role}`, textStyle: `${s.textStyle}/Regular`,
       padding: parseRef(s.padding), paddingX: parseRef(s.paddingX), paddingY: parseRef(s.paddingY), radius: parseRef(s.radius), itemRadius: parseRef(s.itemRadius),
@@ -275,7 +275,7 @@ export async function generateSelectContentComponent(api: FigmaApi, descriptor: 
       row.fills = on ? [k.paint(p.fill)] : []
       const check = await k.text(row, '✓', p.textStyle, on ? p.ink : p.text)
       check.name = 'Check'
-      check.opacity = i === d.checked ? 1 : 0 // invisible en las demás: así los textos quedan alineados
+      check.opacity = i === d.checked ? 1 : 0 // invisible in the others, so the texts stay aligned
       props.add(`Option ${i + 1}`, item, await k.text(row, item, p.textStyle, on ? p.ink : p.text))
     }
     components.push(c)

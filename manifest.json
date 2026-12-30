@@ -9,6 +9,6 @@
   "networkAccess": {
     "allowedDomains": ["https://raw.githubusercontent.com"],
     "devAllowedDomains": ["http://localhost:3000"],
-    "reasoning": "Descarga tokens.json del repo publico de origen en GitHub (raw). El servicio local de desarrollo va por devAllowedDomains."
+    "reasoning": "Downloads tokens.json from the public source repo on GitHub (raw). The local development service goes through devAllowedDomains."
   }
 }

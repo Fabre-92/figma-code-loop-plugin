@@ -1,4 +1,4 @@
-// Servidor HTTP local. /patch solo LEE el repo y propone; /pr abre el Pull Request de una propuesta guardada.
+// Local HTTP server. /patch only READS the repo and proposes; /pr opens the Pull Request for a stored proposal.
 import { randomUUID } from 'node:crypto'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
@@ -22,8 +22,8 @@ export function createPatchServer({ repoDir, propose, explain, mode, openPr }: S
       res.writeHead(status, { 'content-type': 'application/json', 'access-control-allow-origin': 'null' })
       res.end(JSON.stringify(body))
     }
-    // Solo el plugin (su iframe manda Origin "null") o la línea de comandos (sin Origin): una web abierta
-    // en el navegador no puede usar tu credencial. El Host se comprueba contra DNS rebinding.
+    // Only the plugin (its iframe sends Origin "null") or the command line (no Origin): a website open
+    // in the browser cannot use your credential. Host is checked against DNS rebinding.
     const origin = req.headers.origin
     if ((origin !== undefined && origin !== 'null') || !/^(localhost|127\.0\.0\.1):\d+$/.test(req.headers.host ?? '')) return reply(403, { error: 'Origen no permitido' })
     if (req.method === 'OPTIONS') {
@@ -40,13 +40,13 @@ export function createPatchServer({ repoDir, propose, explain, mode, openPr }: S
       let raw = ''
       for await (const chunk of req) {
         raw += chunk
-        if (raw.length > MAX_BODY) return reply(413, { error: 'Petición demasiado grande' })
+        if (raw.length > MAX_BODY) return reply(413, { error: 'Request too large' })
       }
       const body = JSON.parse(raw) as { changes?: unknown; id?: unknown }
       if (req.url === '/pr') {
         const proposed = typeof body.id === 'string' ? proposals.get(body.id) : undefined
-        if (!proposed) return reply(422, { error: 'Esa propuesta ya no existe: pulsa «Preparar cambios en el código» otra vez' })
-        if (busy) return reply(409, { error: 'Ya se está creando un PR' })
+        if (!proposed) return reply(422, { error: 'That proposal no longer exists: click "Prepare code changes" again' })
+        if (busy) return reply(409, { error: 'A PR is already being created' })
         busy = true
         try {
           const result = await openPr(repoDir, proposed)

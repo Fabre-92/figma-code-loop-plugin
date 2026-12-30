@@ -1,5 +1,5 @@
-// El único sitio que habla con la API de Claude. La credencial la resuelve el SDK (ANTHROPIC_API_KEY en .env,
-// o la sesión de `ant auth login`); nunca pasa por el plugin.
+// The only place that talks to the Claude API. The SDK resolves the credential (ANTHROPIC_API_KEY in .env,
+// or the `ant auth login` session); it never goes through the plugin.
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { z } from 'zod'
@@ -9,14 +9,14 @@ import type { Proposer } from './translate.ts'
 export const MODEL = 'claude-haiku-5-5'
 
 const Schema = z.object({
-  summary: z.string().describe('Una o dos frases en español que describan el cambio, para el título y el cuerpo del PR'),
+  summary: z.string().describe('One or two sentences in English describing the change, for the PR title and body'),
   edits: z.array(z.object({ file: z.enum(EDITABLE_FILES), old_text: z.string(), new_text: z.string() })),
 })
 
-const SYSTEM = `Traduces cambios de tokens de diseño hechos en Figma a ediciones de los archivos del repositorio.
-Devuelve sustituciones de texto exactas: cada old_text debe aparecer una sola vez en su archivo (incluye el nombre de la variable o la clave).
-Haz solo los cambios de la lista, sin tocar comentarios, formato ni ningún otro valor.
-En tokens/roles.json, un rol nuevo (kind "role-added") se añade como una clave más y el JSON debe seguir siendo válido.`
+const SYSTEM = `You translate design token changes made in Figma into edits to the repository files.
+Return exact text replacements: each old_text must appear exactly once in its file (include the variable name or key).
+Make only the listed changes, without touching comments, formatting or any other value.
+In tokens/roles.json, a new role (kind "role-added") is added as one more key and the JSON must remain valid.`
 
 export function claudeProposer(client: Anthropic = new Anthropic()): Proposer {
   return async (changes, files) => {
@@ -27,20 +27,20 @@ export function claudeProposer(client: Anthropic = new Anthropic()): Proposer {
       messages: [{ role: 'user', content: JSON.stringify({ changes, files }) }],
       output_config: { effort: 'low', format: zodOutputFormat(Schema) },
     })
-    if (response.stop_reason === 'refusal') throw new Error('Claude rechazó la petición')
-    if (response.stop_reason === 'max_tokens') throw new Error('La respuesta de Claude se cortó (max_tokens)')
-    if (!response.parsed_output) throw new Error('Claude no devolvió un parche con el formato esperado')
+    if (response.stop_reason === 'refusal') throw new Error('Claude refused the request')
+    if (response.stop_reason === 'max_tokens') throw new Error('Claude\'s response was cut off (max_tokens)')
+    if (!response.parsed_output) throw new Error('Claude did not return a patch in the expected format')
     return response.parsed_output
   }
 }
 
-/** Errores de la API en palabras de quien usa el plugin. */
+/** API errors in the words of whoever is using the plugin. */
 export function explainClaudeError(e: unknown): string {
-  const help = 'Configura la credencial: `ant auth login`, o ANTHROPIC_API_KEY en el archivo .env, y reinicia el servicio.'
-  if (e instanceof Anthropic.AuthenticationError) return 'La API de Claude no acepta la credencial. ' + help
-  if (e instanceof Anthropic.RateLimitError) return 'Límite de peticiones de la API alcanzado: espera un poco y reintenta.'
-  if (e instanceof Anthropic.APIConnectionError) return 'No pude conectar con la API de Claude.'
-  if (e instanceof Anthropic.APIError) return `Error de la API de Claude (${e.status}): ${e.message}`
+  const help = 'Set up the credential: `ant auth login`, or ANTHROPIC_API_KEY in the .env file, then restart the service.'
+  if (e instanceof Anthropic.AuthenticationError) return 'The Claude API rejected the credential. ' + help
+  if (e instanceof Anthropic.RateLimitError) return 'API rate limit reached: wait a moment and try again.'
+  if (e instanceof Anthropic.APIConnectionError) return 'Could not connect to the Claude API.'
+  if (e instanceof Anthropic.APIError) return `Claude API error (${e.status}): ${e.message}`
   const m = e instanceof Error ? e.message : String(e)
-  return /authentication method|apiKey|credential/i.test(m) ? 'Falta la credencial de la API. ' + help : m
+  return /authentication method|apiKey|credential/i.test(m) ? 'The API credential is missing. ' + help : m
 }

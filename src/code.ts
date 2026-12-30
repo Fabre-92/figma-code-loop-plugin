@@ -1,4 +1,4 @@
-// CÓDIGO PRINCIPAL — sandbox de Figma. Único sitio con `figma.*`. Sin DOM ni red.
+// MAIN CODE — Figma sandbox. The only place with `figma.*`. No DOM and no network.
 import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import'
 import { CODELOOP_KEY, generateComponentSet } from './component-gen'
 import { computeDiff } from './diff'
@@ -10,7 +10,7 @@ import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenToken
 
 figma.showUI(__html__, { width: 460, height: 900 })
 
-/** Coloca el componente recién creado en la rejilla de 4 por fila (ver placement.ts). */
+/** Places the newly created component in the 4-per-row grid (see placement.ts). */
 function placeInGrid(name: string) {
   const set = figma.currentPage.children.find((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
   if (!set) return
@@ -24,7 +24,7 @@ function placeInGrid(name: string) {
 
 type VarMeta = { cssVar?: string; editable?: boolean; description?: string }
 
-/** Crea o actualiza (idempotente) una variable FLOAT en una colección, creándola si hace falta. */
+/** Creates or updates (idempotent) a FLOAT variable in a collection, creating it if needed. */
 async function upsertFloat(collectionName: string, name: string, value: number, meta: VarMeta = {}) {
   const collections = await figma.variables.getLocalVariableCollectionsAsync()
   const variables = await figma.variables.getLocalVariablesAsync('FLOAT')
@@ -43,19 +43,19 @@ async function upsertFloat(collectionName: string, name: string, value: number, 
   if (meta.description !== undefined) variable.description = meta.description
   if (meta.cssVar) variable.setPluginData('cssVar', meta.cssVar)
   if (meta.editable !== undefined) variable.setPluginData('editable', String(meta.editable))
-  // Los derivados de radius solo tienen sentido como radio de esquina.
+  // Values derived from radius only make sense as a corner radius.
   if (isNew && collectionName === 'Radius' && name !== 'factor') variable.scopes = ['CORNER_RADIUS']
   return isNew
 }
 
-/** `Radius/full` = 999: el radio de píldora. Fijo y propio del plugin (no sale de la escala ni del manifest). */
+/** `Radius/full` = 999: the pill radius. Fixed and owned by the plugin (not from the scale or the manifest). */
 const upsertRadiusFull = () =>
   upsertFloat('Radius', 'full', RADIUS_FULL, {
     editable: false,
-    description: `Radio completo (píldora): ${RADIUS_FULL}. Valor fijo, no depende de la escala.`,
+    description: `Full radius (pill): ${RADIUS_FULL}. Fixed value, independent of the scale.`,
   })
 
-/** Importa todo el árbol de tokens: una colección por grupo, una variable por token. */
+/** Imports the whole token tree: one collection per group, one variable per token. */
 async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role[]) {
   const flat = flattenTokens(tree)
   let created = 0
@@ -69,19 +69,19 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
     if (isNew) created++
     else updated++
   }
-  // Radius/full siempre existe junto a Radius/1…6 (si no estaba, cuenta como nuevo).
+  // Radius/full always exists alongside Radius/1…6 (if it wasn't there, it counts as new).
   if (await upsertRadiusFull()) created++
   else updated++
   const collections = [...new Set([...flat.map((t) => t.collection), 'Radius'])]
 
   const typography = await importTypography(figma, tree)
 
-  // Primitivas: las familias que usan los roles. Después, los roles como alias de esas primitivas.
+  // Primitives: the families the roles use. Then the roles as aliases of those primitives.
   const color = await importColorTokens(figma.variables, selectFamilies(flattenColors(tree), familiesOf(roles)), colorTheme)
   const rolesResult = await importRoleTokens(figma.variables, roles, color.targets)
   const summary = roles.length
     ? `${roles.length} roles: ${roles.map((r) => `${r.name}→${r.family}`).join(', ')}`
-    : 'Sin roles activos: solo se importaron los tokens numéricos.'
+    : 'No active roles: only the numeric tokens were imported.'
   return {
     created: created + typography.created + color.created + rolesResult.created,
     updated: updated + typography.updated + color.updated + rolesResult.updated,
@@ -90,7 +90,7 @@ async function importTokens(tree: TokenTree, colorTheme: ColorTheme, roles: Role
   }
 }
 
-/** Escribe <colección>/1…N. No borra sobrantes (pueden estar en uso): devuelve cuáles quedaron por encima. */
+/** Writes <collection>/1…N. Does not delete extras (they may be in use): returns which ones are left above. */
 async function writeScale(collection: 'Radius' | 'Space', values: number[]) {
   for (let i = 0; i < values.length; i++) await upsertFloat(collection, String(i + 1), values[i])
   const collections = await figma.variables.getLocalVariableCollectionsAsync()
@@ -101,7 +101,7 @@ async function writeScale(collection: 'Radius' | 'Space', values: number[]) {
     .map((v) => v.name)
 }
 
-/** Escala maestra: una base y una escala escriben Radius (+ full) y Space. Valida todo antes de escribir. */
+/** Master scale: one base and one ratio write Radius (+ full) and Space. Validates everything before writing. */
 async function applyMasterScale(input: MasterScaleInput) {
   const { radius, space } = calcMasterScale(input)
   const leftoverRadius = await writeScale('Radius', radius)
@@ -123,21 +123,21 @@ type UiMessage =
 figma.ui.onmessage = async (msg: UiMessage) => {
   try {
     if (msg.type === 'import-tokens') {
-      if (!COLOR_THEMES.includes(msg.colorTheme)) throw new Error(`Tema de color desconocido: ${msg.colorTheme}`)
+      if (!COLOR_THEMES.includes(msg.colorTheme)) throw new Error(`Unknown color theme: ${msg.colorTheme}`)
       if (!Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r?.name === 'string' && typeof r?.family === 'string'))
-        throw new Error('Lista de roles no válida')
+        throw new Error('Invalid role list')
       validateRoles(msg.roles)
       const result = await importTokens(msg.tokens, msg.colorTheme, msg.roles)
-      figma.notify(`Tokens importados: ${result.created} nuevos, ${result.updated} actualizados`)
+      figma.notify(`Tokens imported: ${result.created} new, ${result.updated} updated`)
       figma.ui.postMessage({ type: 'import-result', ...result })
     } else if (msg.type === 'get-defaults') {
       figma.ui.postMessage({ type: 'defaults', scale: SCALE_DEFAULTS, roles: DEFAULT_ROLES })
     } else if (msg.type === 'list-collections') {
-      // Colecciones de roles que existen en el documento (Roles, Roles Light, Roles Dark): el generador usa una.
+      // Role collections that exist in the document (Roles, Roles Light, Roles Dark): the generator uses one.
       const cols = await figma.variables.getLocalVariableCollectionsAsync()
       figma.ui.postMessage({ type: 'collections', rolesCollections: cols.map((c) => c.name).filter((n) => /^Roles( |$)/.test(n)) })
     } else if (msg.type === 'diff-request') {
-      // Solo lectura: no toca el documento. Compara lo editable de Figma con el manifest del repo.
+      // Read-only: does not touch the document. Compares the editable values in Figma with the repo manifest.
       try {
         const { state, warnings } = await readFigmaState(figma, msg.tokens)
         const d = computeDiff(msg.tokens, state)
@@ -148,7 +148,7 @@ figma.ui.onmessage = async (msg: UiMessage) => {
     } else if (msg.type === 'generate-text-styles') {
       try {
         const r = await generateTextStyles(figma)
-        figma.notify(`Estilos de texto: ${r.created} nuevos, ${r.updated} actualizados`)
+        figma.notify(`Text styles: ${r.created} new, ${r.updated} updated`)
         figma.ui.postMessage({ type: 'text-styles-generated', ...r })
       } catch (e) {
         figma.ui.postMessage({ type: 'text-styles-error', message: e instanceof Error ? e.message : String(e) })
@@ -156,16 +156,16 @@ figma.ui.onmessage = async (msg: UiMessage) => {
     } else if (msg.type === 'generate-component') {
       try {
         if (typeof msg.rolesCollection !== 'string' || !Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r === 'string'))
-          throw new Error('Petición de generación no válida')
+          throw new Error('Invalid generation request')
         const r = await generateComponentSet(figma, msg.descriptor, msg.rolesCollection, msg.roles)
         placeInGrid(r.name)
-        figma.notify(`${r.name} generado: ${r.variants} variantes`)
+        figma.notify(`${r.name} generated: ${r.variants} variants`)
         figma.ui.postMessage({ type: 'component-generated', ...r })
       } catch (e) {
         figma.ui.postMessage({ type: 'component-error', message: e instanceof Error ? e.message : String(e) })
       }
     } else if (msg.type === 'calc-scale') {
-      // Vista previa: solo cálculo, no toca el documento.
+      // Preview: calculation only, does not touch the document.
       try {
         figma.ui.postMessage({ type: 'scale-preview', ...calcMasterScale(msg) })
       } catch (e) {

@@ -1,4 +1,4 @@
-// UI del plugin (iframe): DOM y red. No toca `figma.*`; habla con el código principal por mensajes.
+// Plugin UI (iframe): DOM and network. Does not touch `figma.*`; talks to the main code through messages.
 import { familyPalette, familiesOf, nearestFamily, normalizeHex, RADIUS_FULL, ROLE_NAME_RE, validateRoles, type FamilyInfo, type RoleDefault, type TokenTree } from './tokens'
 import type { Change as DiffChange } from './diff'
 
@@ -12,20 +12,20 @@ const show = (el: HTMLElement, text: string, isErr = false) => {
 }
 const send = (msg: object) => parent.postMessage({ pluginMessage: msg }, '*')
 
-// ------------------------------------------------------------------ estado
+// ------------------------------------------------------------------ state
 interface ScaleDefaults { base: number; ratio: number; radius: { steps: number; max: number }; space: { steps: number; below: number; max: number } }
 let scaleDefaults: ScaleDefaults | null = null
 let defaultRoles: readonly RoleDefault[] | null = null
 let manifest: TokenTree | null = null
 let palette: Record<string, FamilyInfo> = {}
 
-// ------------------------------------------------------------------ roles de color
+// ------------------------------------------------------------------ color roles
 interface Row { enabled: boolean; name: string; group: string; family: string; hex: string }
 let rows: Row[] = []
 
 const fetchManifest = async (): Promise<TokenTree> => {
   const res = await fetch(SOURCE + '?t=' + Date.now(), { cache: 'no-store' })
-  if (!res.ok) throw new Error('GitHub respondió ' + res.status)
+  if (!res.ok) throw new Error('GitHub responded ' + res.status)
   return res.json()
 }
 
@@ -37,7 +37,7 @@ const updateCount = () => {
   $('fam-count').textContent = `${roles.length} roles · ${familiesOf(roles).length} familias`
 }
 
-const describe = (distance: number) => (distance < 0.5 ? 'exacta' : `≈ Δ${Math.round(distance)}`)
+const describe = (distance: number) => (distance < 0.5 ? 'exact' : `≈ Δ${Math.round(distance)}`)
 
 function familySelect(selected: string): HTMLSelectElement {
   const select = document.createElement('select')
@@ -51,8 +51,8 @@ function familySelect(selected: string): HTMLSelectElement {
     }
     select.appendChild(og)
   }
-  group('Neutros', true)
-  group('Tonos', false)
+  group('Neutrals', true)
+  group('Hues', false)
   select.value = selected
   return select
 }
@@ -71,7 +71,7 @@ function renderRows() {
     }
     const el = document.createElement('div')
     el.className = 'row' + (row.enabled ? '' : ' off')
-    const on = Object.assign(document.createElement('input'), { type: 'checkbox', checked: row.enabled, title: 'Activar este rol' })
+    const on = Object.assign(document.createElement('input'), { type: 'checkbox', checked: row.enabled, title: 'Enable this role' })
     const name = Object.assign(document.createElement('input'), { type: 'text', className: 'name', value: row.name, maxLength: 30 })
     const picker = Object.assign(document.createElement('input'), { type: 'color', value: row.hex })
     const text = Object.assign(document.createElement('input'), { type: 'text', className: 'hex', value: row.hex, maxLength: 7 })
@@ -80,14 +80,14 @@ function renderRows() {
     const select = familySelect(row.family)
     const note = document.createElement('span')
     note.className = 'note'
-    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '✕', title: 'Quitar este rol' })
+    const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '✕', title: 'Remove this role' })
 
     const paint = (distance: number) => {
       swatch.style.background = palette[rows[i].family].hex
       note.textContent = describe(distance)
       updateCount()
     }
-    // Elegir por color (selector o hex): se asigna la familia más cercana.
+    // Pick by color (picker or hex): the closest family is assigned.
     const fromHex = (raw: string) => {
       const hex = normalizeHex(raw)
       text.classList.toggle('bad', !hex)
@@ -98,7 +98,7 @@ function renderRows() {
       select.value = m.family
       paint(m.distance)
     }
-    // Elegir por familia: el color pasa a ser exactamente el de esa familia.
+    // Pick by family: the color becomes exactly that family's color.
     const fromFamily = (family: string) => {
       const hex = palette[family].hex
       rows[i] = { ...rows[i], family, hex }
@@ -119,11 +119,11 @@ function renderRows() {
     note.textContent = describe(nearestFamily(row.hex, palette).distance)
   })
   renderNameState()
-  if (rows.length === 0) host.textContent = 'Ningún rol: solo se importarán los tokens numéricos.'
+  if (rows.length === 0) host.textContent = 'No roles: only the numeric tokens will be imported.'
   updateCount()
 }
 
-/** Marca en rojo los nombres de rol no válidos o repetidos (sin repintar las filas: así no se pierde el foco al teclear). */
+/** Marks invalid or repeated role names in red (without re-rendering rows, so focus is not lost while typing). */
 function renderNameState() {
   document.querySelectorAll<HTMLInputElement>('#rows input.name').forEach((el, i) => el.classList.toggle('bad', nameIsBad(i)))
 }
@@ -139,14 +139,14 @@ function addRow() {
   const used = new Set(rows.map((r) => r.family))
   const family = Object.keys(palette).find((f) => !used.has(f)) ?? Object.keys(palette)[0]
   let n = 1
-  while (rows.some((r) => r.name === `rol-${n}`)) n++
-  rows.push({ enabled: true, name: `rol-${n}`, group: 'Personalizados', family, hex: palette[family].hex })
+  while (rows.some((r) => r.name === `role-${n}`)) n++
+  rows.push({ enabled: true, name: `role-${n}`, group: 'Custom', family, hex: palette[family].hex })
   renderRows()
   $('rows').scrollTop = $('rows').scrollHeight
 }
 
 function maybeRenderRows() {
-  if (!manifest || !defaultRoles) return // hacen falta las dos cosas
+  if (!manifest || !defaultRoles) return // both are needed
   palette = familyPalette(manifest)
   resetRows()
 }
@@ -155,25 +155,25 @@ $('fam-default').onclick = resetRows
 $('fam-add').onclick = addRow
 fetchManifest()
   .then((m) => { manifest = m; maybeRenderRows() })
-  .catch((e: Error) => { $('rows').textContent = 'No se pudo cargar la lista: ' + e.message })
+  .catch((e: Error) => { $('rows').textContent = 'Could not load the list: ' + e.message })
 
-// ------------------------------------------------------------------ importar
+// ------------------------------------------------------------------ import
 $('import').onclick = async () => {
   try {
     const roles = activeRoles()
-    validateRoles(roles) // nombres válidos y sin repetir, antes de tocar la red
-    show($('out'), 'Descargando tokens.json…')
+    validateRoles(roles) // valid, unique names, before touching the network
+    show($('out'), 'Downloading tokens.json…')
     const tokens = await fetchManifest()
     const theme = document.querySelector<HTMLInputElement>('input[name=theme]:checked')!.value
     send({ type: 'import-tokens', tokens, colorTheme: theme, roles })
-    show($('out'), 'Importando en Figma…')
+    show($('out'), 'Importing into Figma…')
   } catch (e) {
     show($('out'), 'Error: ' + (e as Error).message, true)
   }
 }
 
-// ------------------------------------------------------------------ calculadora de escala (maestra)
-// Una base y una escala generan Radius y Space a la vez. La fórmula vive SOLO en el código principal.
+// ------------------------------------------------------------------ (master) scale calculator
+// One base and one ratio generate Radius and Space together. The formula lives ONLY in the main code.
 const num = (id: string) => $<HTMLInputElement>(id).value
 const scaleInput = () => ({
   base: parseFloat(num('base')),
@@ -191,7 +191,7 @@ function loadScaleDefaults() {
   $<HTMLInputElement>('radius-steps').value = String(d.radius.steps)
   $<HTMLInputElement>('space-steps').value = String(d.space.steps)
   $<HTMLInputElement>('space-below').value = String(d.space.below)
-  // los máximos los dicta el código principal (Radius: 6)
+  // the main code sets the maximums (Radius: 6)
   $<HTMLInputElement>('radius-steps').max = String(d.radius.max)
   $<HTMLInputElement>('space-steps').max = String(d.space.max)
   $<HTMLInputElement>('space-below').max = String(d.space.max - 1)
@@ -201,14 +201,14 @@ const requestPreview = () => send({ type: 'calc-scale', ...scaleInput() })
 for (const id of ['base', 'ratio', 'radius-steps', 'space-steps', 'space-below']) $(id).oninput = requestPreview
 $('apply').onclick = () => send({ type: 'apply-scale', ...scaleInput() })
 
-/** "3 · [4] · 6": la base va entre corchetes. */
+/** "3 · [4] · 6": the base goes in brackets. */
 const scaleLine = (values: number[], baseAt: number) => values.map((v, i) => (i === baseAt ? `[${v}]` : String(v))).join(' · ')
 
-// ------------------------------------------------------------------ revisar cambios (Figma → código)
-// Solo lectura: baja el manifest del repo y el código principal compara lo editable con lo que hay en Figma.
+// ------------------------------------------------------------------ review changes (Figma → code)
+// Read-only: downloads the repo manifest and the main code compares the editable values with Figma.
 $('diff').onclick = async () => {
   try {
-    show($('diff-out'), 'Descargando el manifest y leyendo Figma…')
+    show($('diff-out'), 'Downloading the manifest and reading Figma…')
     pending = []
     resetPr()
     $<HTMLButtonElement>('patch').disabled = true
@@ -218,32 +218,32 @@ $('diff').onclick = async () => {
   }
 }
 
-// ------------------------------------------------------------------ preparar el parche (servicio local)
-// El servicio (npm run server) pide el parche a Claude y lo verifica. Devuelve una propuesta: no escribe nada.
+// ------------------------------------------------------------------ prepare the patch (local service)
+// The service (npm run server) asks Claude for the patch and verifies it. It returns a proposal: writes nothing.
 const SERVICE = 'http://localhost:3000'
 let pending: DiffChange[] = []
-let proposal: string | null = null // id de la propuesta que el servicio guarda
+let proposal: string | null = null // id of the proposal the service stores
 function resetPr() {
   proposal = null
   $<HTMLButtonElement>('pr').disabled = true
   $('pr-link').hidden = true
-  show($('pr-out'), '(prepara los cambios primero)')
+  show($('pr-out'), '(prepare the changes first)')
 }
 $('pr').onclick = async () => {
   const button = $<HTMLButtonElement>('pr')
   button.disabled = true
   $<HTMLButtonElement>('patch').disabled = true
-  show($('pr-out'), 'Creando el PR…')
+  show($('pr-out'), 'Creating the PR…')
   try {
     let res: Response
     try {
       res = await fetch(SERVICE + '/pr', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: proposal }) })
     } catch {
-      throw new Error('No hay servicio en localhost:3000. Arráncalo en una terminal: npm run server')
+      throw new Error('No service on localhost:3000. Start it in a terminal: npm run server')
     }
     const body = (await res.json()) as { error?: string; url?: string; existed?: boolean }
-    if (!res.ok || body.error || !body.url) throw new Error(body.error ?? 'El servicio respondió ' + res.status)
-    show($('pr-out'), `${body.existed ? 'Ya había un PR abierto con estos cambios' : '✓ PR creado. No está fusionado: revísalo en GitHub'}\n${body.url}`)
+    if (!res.ok || body.error || !body.url) throw new Error(body.error ?? 'The service responded ' + res.status)
+    show($('pr-out'), `${body.existed ? 'There was already an open PR with these changes' : '✓ PR created. It is not merged: review it on GitHub'}\n${body.url}`)
     const link = $<HTMLAnchorElement>('pr-link')
     link.href = body.url
     link.hidden = false
@@ -257,22 +257,22 @@ $('pr').onclick = async () => {
 $('patch').onclick = async () => {
   const button = $<HTMLButtonElement>('patch')
   button.disabled = true
-  show($('patch-out'), 'Preparando el parche…')
+  show($('patch-out'), 'Preparing the patch…')
   resetPr()
   try {
     let res: Response
     try {
       res = await fetch(SERVICE + '/patch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ changes: pending }) })
     } catch {
-      throw new Error('No hay servicio en localhost:3000. Arráncalo en una terminal: npm run server (o npm run server:mock)')
+      throw new Error('No service on localhost:3000. Start it in a terminal: npm run server (or npm run server:mock)')
     }
     const body = (await res.json()) as { id?: string; error?: string; mode?: string; summary?: string; files?: { file: string; diff: string }[] }
-    if (!res.ok || body.error) throw new Error(body.error ?? 'El servicio respondió ' + res.status)
+    if (!res.ok || body.error) throw new Error(body.error ?? 'The service responded ' + res.status)
     const files = body.files!.map((f) => `── ${f.file}\n${f.diff}`)
-    show($('patch-out'), [`✓ Parche verificado (${body.mode}). Todavía no se ha escrito nada.`, body.summary, ...files].join('\n\n'))
+    show($('patch-out'), [`✓ Patch verified (${body.mode}). Nothing has been written yet.`, body.summary, ...files].join('\n\n'))
     proposal = body.id ?? null
     $<HTMLButtonElement>('pr').disabled = proposal === null
-    show($('pr-out'), '(revisa el parche y pulsa el botón para abrir el PR)')
+    show($('pr-out'), '(review the patch and click the button to open the PR)')
   } catch (e) {
     show($('patch-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
   } finally {
@@ -280,16 +280,16 @@ $('patch').onclick = async () => {
   }
 }
 
-// ------------------------------------------------------------------ estilos de texto
-// No usa la red: el código principal los crea a partir de las variables de la colección Typography.
+// ------------------------------------------------------------------ text styles
+// No network: the main code creates them from the variables in the Typography collection.
 $('text-styles').onclick = () => {
-  show($('ts-out'), 'Generando estilos de texto…')
+  show($('ts-out'), 'Generating text styles…')
   send({ type: 'generate-text-styles' })
 }
 
-// ------------------------------------------------------------------ generar componente
-// La UI hace la red (descarga el descriptor del repo); el código principal construye el componente.
-// Un descriptor por componente en el repo de código: [archivo, nombre visible].
+// ------------------------------------------------------------------ generate component
+// The UI does the networking (downloads the descriptor from the repo); the main code builds the component.
+// One descriptor per component in the code repo: [file, display name].
 const COMPONENTS = [
   ['button', 'Button'], ['icon-button', 'Icon Button'], ['badge', 'Badge'],
   ['text', 'Text'], ['heading', 'Heading'], ['code', 'Code'],
@@ -307,13 +307,13 @@ const COMPONENTS = [
 ] as const
 let generating = false
 let hasRoles = false
-/** Resuelve cuando el código principal responde a la petición en curso. */
+/** Resolves when the main code answers the request in progress. */
 let onGenerated: ((result: { ok: boolean; text: string }) => void) | null = null
 
 const boxes = () => [...$('components').querySelectorAll('input')] as HTMLInputElement[]
 function refreshPick() {
   const n = boxes().filter((b) => b.checked).length
-  $('pick-count').textContent = `${n} seleccionado(s)`
+  $('pick-count').textContent = `${n} selected`
   $<HTMLButtonElement>('generate').disabled = generating || !hasRoles || n === 0
 }
 for (const [file, name] of COMPONENTS) {
@@ -340,15 +340,15 @@ function renderRolesCollections(names: string[]) {
   for (const n of names) sel.add(new Option(n, n))
   if (names.includes(prev)) sel.value = prev
   else if (names.includes('Roles Light')) sel.value = 'Roles Light'
-  if (names.length === 0) sel.add(new Option('(importa los tokens primero)', ''))
+  if (names.length === 0) sel.add(new Option('(import the tokens first)', ''))
   hasRoles = names.length > 0
   refreshPick()
 }
-// Se generan de uno en uno: si uno falla (p. ej. ya existe), se anota y se sigue con el siguiente.
+// Generated one at a time: if one fails (e.g. it already exists), it is logged and the next one runs.
 $('generate').onclick = async () => {
   const picked = boxes().filter((b) => b.checked).map((b) => b.value)
   const roles = activeRoles().map((r) => r.name)
-  if (roles.length === 0) return show($('gen-out'), 'Error: activa al menos un rol en "Roles de color"', true)
+  if (roles.length === 0) return show($('gen-out'), 'Error: enable at least one role in "Color roles"', true)
   const rolesCollection = $<HTMLSelectElement>('roles-collection').value
   const lines: string[] = []
   let failed = 0
@@ -356,11 +356,11 @@ $('generate').onclick = async () => {
   refreshPick()
   for (const [i, file] of picked.entries()) {
     const name = COMPONENTS.find((c) => c[0] === file)![1]
-    show($('gen-out'), [...lines, `Generando ${name} (${i + 1} de ${picked.length})…`].join('\n'))
+    show($('gen-out'), [...lines, `Generating ${name} (${i + 1} of ${picked.length})…`].join('\n'))
     let result: { ok: boolean; text: string }
     try {
       const res = await fetch(`${DESCRIPTORS}${file}.json?t=${Date.now()}`, { cache: 'no-store' })
-      if (!res.ok) throw new Error(`No pude descargar el descriptor (HTTP ${res.status})`)
+      if (!res.ok) throw new Error(`Could not download the descriptor (HTTP ${res.status})`)
       const descriptor = await res.json()
       result = await new Promise((resolve) => {
         onGenerated = resolve
@@ -375,10 +375,10 @@ $('generate').onclick = async () => {
   onGenerated = null
   generating = false
   refreshPick()
-  show($('gen-out'), [...lines, '', `${picked.length - failed} generado(s), ${failed} con error. Ligados a «${rolesCollection}».`].join('\n'), failed > 0)
+  show($('gen-out'), [...lines, '', `${picked.length - failed} generated, ${failed} failed. Bound to "${rolesCollection}".`].join('\n'), failed > 0)
 }
 
-// ------------------------------------------------------------------ mensajes del código principal
+// ------------------------------------------------------------------ messages from the main code
 interface MainMessage {
   type: string
   created?: number; updated?: number; total?: number; changes?: DiffChange[]; warnings?: string[]; checked?: number; collections?: string[]; notes?: string[]
@@ -400,24 +400,24 @@ window.onmessage = (e: MessageEvent) => {
       break
     case 'import-result': {
       const notes = msg.notes!.length ? '\n\nℹ ' + msg.notes!.join('\nℹ ') : ''
-      send({ type: 'list-collections' }) // acaban de crearse las colecciones de roles
-      show($('out'), `✓ ${msg.created} variables nuevas, ${msg.updated} actualizadas\nColecciones: ${msg.collections!.join(', ')}${notes}`)
+      send({ type: 'list-collections' }) // the role collections have just been created
+      show($('out'), `✓ ${msg.created} new variables, ${msg.updated} updated\nCollections: ${msg.collections!.join(', ')}${notes}`)
       break
     }
     case 'scale-preview':
       if (msg.error) show($('preview'), msg.error, true)
       else {
-        const below = parseInt(num('space-below'), 10) // posición de la base en Space (0-indexado)
+        const below = parseInt(num('space-below'), 10) // position of the base in Space (0-indexed)
         show(
           $('preview'),
-          `Radius  ${scaleLine(msg.radius!, 0)} + full ${RADIUS_FULL}\nSpace   ${scaleLine(msg.space!, below)}\n(${msg.radius!.length} + ${msg.space!.length} tokens, base entre [ ])`,
+          `Radius  ${scaleLine(msg.radius!, 0)} + full ${RADIUS_FULL}\nSpace   ${scaleLine(msg.space!, below)}\n(${msg.radius!.length} + ${msg.space!.length} tokens, base in [ ])`,
         )
       }
       break
     case 'scale-applied': {
       const warn = (['Radius', 'Space'] as const)
         .filter((c) => msg.leftover![c].length)
-        .map((c) => `\n⚠ Sin usar (no se borran): ${c}/${msg.leftover![c].join(', ')}`)
+        .map((c) => `\n⚠ Unused (not deleted): ${c}/${msg.leftover![c].join(', ')}`)
         .join('')
       show($('preview'), `✓ Radius ${msg.radius!.join(' · ')} + full ${RADIUS_FULL}\n✓ Space  ${msg.space!.join(' · ')}${warn}`)
       break
@@ -429,9 +429,9 @@ window.onmessage = (e: MessageEvent) => {
       const ch = msg.changes!
       pending = ch
       $<HTMLButtonElement>('patch').disabled = ch.length === 0
-      show($('patch-out'), ch.length ? '(pulsa el botón para ver el cambio en el código)' : '(no hay nada que preparar)')
+      show($('patch-out'), ch.length ? '(click the button to see the change in the code)' : '(nothing to prepare)')
       const warn = msg.warnings!.length ? '\n\n⚠ ' + msg.warnings!.join('\n⚠ ') : ''
-      const head = ch.length === 0 ? `✓ Sin cambios: Figma coincide con el repo (${msg.checked} tokens editables comprobados)` : `${ch.length} cambio(s) en Figma respecto al repo (${msg.checked} comprobados):`
+      const head = ch.length === 0 ? `✓ No changes: Figma matches the repo (${msg.checked} editable tokens checked)` : `${ch.length} change(s) in Figma compared with the repo (${msg.checked} checked):`
       const lines = ch.map((c) => `• ${c.label}\n    → ${c.file}${c.cssVar ? ' · ' + c.cssVar : ''}`)
       show($('diff-out'), [head, ...lines].join('\n') + warn)
       break
@@ -440,13 +440,13 @@ window.onmessage = (e: MessageEvent) => {
       show($('diff-out'), 'Error: ' + msg.message, true)
       break
     case 'text-styles-generated':
-      show($('ts-out'), `✓ ${msg.total} estilos de texto (${msg.created} nuevos, ${msg.updated} actualizados). Búscalos en una capa de texto → Typography → icono de estilos.${msg.notes!.filter((n) => !n.startsWith('Tipografía:')).map((n) => '\n' + n).join('')}`)
+      show($('ts-out'), `✓ ${msg.total} text styles (${msg.created} new, ${msg.updated} updated). Find them on a text layer → Typography → styles icon.${msg.notes!.filter((n) => !n.startsWith('Typography:')).map((n) => '\n' + n).join('')}`)
       break
     case 'text-styles-error':
       show($('ts-out'), 'Error: ' + msg.message, true)
       break
     case 'component-generated':
-      onGenerated?.({ ok: true, text: `${msg.variants} variantes` })
+      onGenerated?.({ ok: true, text: `${msg.variants} variants` })
       break
     case 'component-error':
       onGenerated?.({ ok: false, text: msg.message ?? 'error' })
