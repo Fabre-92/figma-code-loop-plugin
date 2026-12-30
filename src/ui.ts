@@ -300,6 +300,8 @@ const COMPONENTS = [
   ['slider', 'Slider'], ['separator', 'Separator'], ['avatar', 'Avatar'],
   ['spinner', 'Spinner'], ['skeleton', 'Skeleton'], ['progress', 'Progress'],
   ['blockquote', 'Blockquote'], ['data-list', 'Data List'], ['table', 'Table'],
+  ['tabs', 'Tabs'], ['tab-nav', 'Tab Nav'], ['dropdown-menu', 'Dropdown Menu'],
+  ['context-menu', 'Context Menu'],
 ] as const
 let generating = false
 let hasRoles = false

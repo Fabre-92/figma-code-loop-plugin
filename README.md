@@ -61,3 +61,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Skeleton** (`text`/`block`/`circle` × 1–3 = 9), **Progress** (`surface`/`soft` × 1–3 × 0/25/50/75/100 × neutral/primary = 60) y **Blockquote** (1–3 × neutral/primary = 6).
 
 **Data List** (`horizontal`/`vertical` × 1–3 = 6) y **Table** (`surface`/`ghost` × 1–3 = 6, 3 columnas y 3 filas), en neutro.
+
+**Tabs** y **Tab Nav** (1–2 × 2/3/4 pestañas × la elegida × neutral/primary = 36) y **Dropdown Menu** y **Context Menu** (`solid`/`soft` × 1–2 × neutral/primary = 8). Cada pareja se ve igual, como en Radix.
