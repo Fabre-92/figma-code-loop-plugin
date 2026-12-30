@@ -1,5 +1,5 @@
-// Casillas (Checkbox): variant × size × checked × state × color. La marca (✓ o guion) es un vector
-// cuyo trazo va ligado a la variable del rol; el fondo, el borde y el radio también.
+// Casillas y radios: variant × size × checked × state × color. La marca (✓, guion o punto) va ligada a la
+// variable del rol, igual que el fondo y el borde. En Checkbox el radio también; Radio es siempre redondo.
 import { CODELOOP_KEY, layoutGrid, type FigmaApi, type GenerateResult } from './component-gen'
 import { parseRef, rolesFor, type ComponentDescriptor } from './descriptor'
 
@@ -7,8 +7,10 @@ interface Look { fill?: string; stroke?: string; mark?: string; strokeWeight?: n
 export interface CheckDescriptor {
   name: string
   kind: 'check'
+  /** `circle` (Radio): redondo y con punto central. */
+  shape?: 'circle'
   props: { variant: { values: string[] }; size: { values: string[] }; checked: { values: string[] }; state: { values: string[] }; color: { only?: string[] } }
-  sizes: Record<string, { px: number; radius: string }>
+  sizes: Record<string, { px: number; radius?: string }>
   variants: Record<string, { unchecked: Look; checked: Look }>
   focus: Look
   disabled: Look
@@ -39,8 +41,8 @@ export function expandChecks(d: CheckDescriptor, activeRoles: readonly string[])
             const ref = (r?: string) => (r ? parseRef(r, role).name : null)
             plans.push({
               name: `Variant=${variant}, Size=${size}, Checked=${checked}, State=${state}, Color=${role}`,
-              px: d.sizes[size].px, radius: parseRef(d.sizes[size].radius), fill: ref(look.fill), stroke: ref(look.stroke),
-              mark: MARKS[checked] ? ref(look.mark) : null, path: MARKS[checked] ?? null,
+              px: d.sizes[size].px, radius: d.shape === 'circle' ? null : parseRef(d.sizes[size].radius!), fill: ref(look.fill), stroke: ref(look.stroke),
+              mark: checked !== 'unchecked' ? ref(look.mark) : null, path: d.shape === 'circle' ? null : (MARKS[checked] ?? null),
               strokeWeight: look.strokeWeight ?? 1, outside: state === 'focus',
             })
           }
@@ -61,7 +63,7 @@ export async function generateCheckComponent(api: FigmaApi, descriptor: unknown,
   const radii = await index('FLOAT', 'Radius')
   const missing = [
     ...plans.flatMap((p) => [p.fill, p.stroke, p.mark]).filter((n): n is string => !!n && !colors.has(n)).map((n) => `${rolesCollection}/${n}`),
-    ...plans.filter((p) => !radii.has(p.radius.name)).map((p) => `Radius/${p.radius.name}`),
+    ...plans.flatMap((p) => (p.radius && !radii.has(p.radius.name) ? [`Radius/${p.radius.name}`] : [])),
   ]
   if (missing.length) throw new Error(`Faltan variables: ${[...new Set(missing)].slice(0, 8).join(', ')}. Importa los tokens y aplica la escala antes de generar.`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === d.name)
@@ -74,14 +76,24 @@ export async function generateCheckComponent(api: FigmaApi, descriptor: unknown,
     c.name = p.name
     c.resizeWithoutConstraints(p.px, p.px)
     c.clipsContent = false
-    for (const corner of CORNERS) c.setBoundVariable(corner, radii.get(p.radius.name)!)
+    if (p.radius) for (const corner of CORNERS) c.setBoundVariable(corner, radii.get(p.radius.name)!)
+    else c.cornerRadius = p.px / 2
     c.fills = p.fill ? [paint(p.fill)] : []
     if (p.stroke) {
       c.strokes = [paint(p.stroke)]
       c.strokeWeight = p.strokeWeight
       c.strokeAlign = p.outside ? 'OUTSIDE' : 'INSIDE'
     }
-    if (p.mark && p.path) {
+    if (p.mark && !p.path) {
+      const dot = api.createEllipse()
+      dot.name = 'Mark'
+      c.appendChild(dot)
+      const size = Math.round(p.px * 0.4)
+      dot.resize(size, size)
+      dot.x = dot.y = (p.px - size) / 2
+      dot.fills = [paint(p.mark)]
+      dot.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }
+    } else if (p.mark && p.path) {
       const v = api.createVector()
       v.name = 'Mark'
       c.appendChild(v)

@@ -5,7 +5,7 @@ import { generateCheckComponent } from './check-gen'
 import { generateTextComponent } from './text-gen'
 import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
 
-export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'createVector' | 'loadFontAsync' | 'getLocalTextStylesAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
+export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'createVector' | 'createEllipse' | 'loadFontAsync' | 'getLocalTextStylesAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
 
 /** Marca en el component set para reconocerlo luego (regenerar, y en la Fase 3 relacionarlo con el código). */
 export const CODELOOP_KEY = 'codeloop-component'
