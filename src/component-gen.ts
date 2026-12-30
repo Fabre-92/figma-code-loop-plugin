@@ -1,6 +1,7 @@
 // Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
 // descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
+import { generateTextComponent } from './text-gen'
 import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
 
 export type FigmaApi = Pick<PluginAPI, 'createComponent' | 'createText' | 'loadFontAsync' | 'getLocalTextStylesAsync' | 'combineAsVariants' | 'variables' | 'currentPage' | 'viewport'>
@@ -18,6 +19,7 @@ const GRID_PAD = 16
 const PLACEHOLDER_PAINT: SolidPaint = { type: 'SOLID', color: { r: 0, g: 0, b: 0 } }
 
 export async function generateComponentSet(api: FigmaApi, descriptor: unknown, rolesCollection: string, roles: readonly string[]): Promise<GenerateResult> {
+  if ((descriptor as { kind?: string } | null)?.kind === 'text') return generateTextComponent(api, descriptor, rolesCollection, roles)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)
@@ -101,27 +103,26 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
 
   // 6) Cuadrícula: una columna por rol, una fila por variante × tamaño.
   const cols = roles.length * (d.props.state?.values.length ?? 1) // estados y roles en columnas; variante × tamaño en filas
-  const byName = new Map(set.children.map((ch) => [ch.name, ch as ComponentNode]))
-  const rows = Math.ceil(plans.length / cols)
-  const colW = Array.from({ length: cols }, () => 0)
-  const rowH = Array.from({ length: rows }, () => 0)
-  plans.forEach((p, i) => {
-    const c = byName.get(p.name)!
-    colW[i % cols] = Math.max(colW[i % cols], c.width)
-    rowH[Math.floor(i / cols)] = Math.max(rowH[Math.floor(i / cols)], c.height)
-  })
-  const xs = colW.map((_, j) => GRID_PAD + colW.slice(0, j).reduce((a, w) => a + w + GRID_GAP, 0))
-  const ys = rowH.map((_, i) => GRID_PAD + rowH.slice(0, i).reduce((a, h) => a + h + GRID_GAP, 0))
-  plans.forEach((p, i) => {
-    const c = byName.get(p.name)!
-    c.x = xs[i % cols]
-    c.y = ys[Math.floor(i / cols)]
-  })
-  set.resizeWithoutConstraints(
-    GRID_PAD * 2 + colW.reduce((a, w) => a + w, 0) + GRID_GAP * (cols - 1),
-    GRID_PAD * 2 + rowH.reduce((a, h) => a + h, 0) + GRID_GAP * (rows - 1),
-  )
+  layoutGrid(set, plans.map((p) => p.name), cols)
   api.viewport.scrollAndZoomIntoView([set])
 
   return { name: d.name, variants: plans.length, roles: [...roles], rolesCollection }
+}
+
+/** Coloca las variantes en cuadrícula, en el orden de `names`, y ajusta el tamaño del set. */
+export function layoutGrid(set: ComponentSetNode, names: readonly string[], cols: number) {
+  const byName = new Map(set.children.map((ch) => [ch.name, ch as ComponentNode]))
+  const nodes = names.map((n) => byName.get(n)!)
+  const colW = Array.from({ length: cols }, () => 0)
+  const rowH = Array.from({ length: Math.ceil(nodes.length / cols) }, () => 0)
+  nodes.forEach((c, i) => {
+    colW[i % cols] = Math.max(colW[i % cols], c.width)
+    rowH[Math.floor(i / cols)] = Math.max(rowH[Math.floor(i / cols)], c.height)
+  })
+  const offset = (sizes: number[], i: number) => GRID_PAD + sizes.slice(0, i).reduce((a, v) => a + v + GRID_GAP, 0)
+  nodes.forEach((c, i) => {
+    c.x = offset(colW, i % cols)
+    c.y = offset(rowH, Math.floor(i / cols))
+  })
+  set.resizeWithoutConstraints(offset(colW, colW.length) - GRID_GAP + GRID_PAD, offset(rowH, rowH.length) - GRID_GAP + GRID_PAD)
 }

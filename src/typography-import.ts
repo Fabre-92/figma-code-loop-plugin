@@ -12,15 +12,13 @@ const STEPS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const
 
 export interface TextStyleDef { name: string; family: string; style: string; fontSize: string; lineHeight: string; letterSpacing: string; weight: string }
 
-/** Text/N/<Peso> (interlineado de texto) y Heading/N (bold, interlineado propio de heading): referencias a variables de Typography. */
+/** Text/N/<Peso> (interlineado de texto) y Heading/N/<Peso> (interlineado propio de heading): referencias a variables de Typography. */
 export function textStyleDefs(): TextStyleDef[] {
   const out: TextStyleDef[] = []
-  for (const n of STEPS) {
-    for (const [w, style] of Object.entries(WEIGHT_STYLES))
-      out.push({ name: `Text/${n}/${style}`, family: FONT_FAMILY, style, fontSize: `font-size/${n}`, lineHeight: `line-height/${n}`, letterSpacing: `letter-spacing/${n}`, weight: `font-weight/${w}` })
-  }
-  for (const n of STEPS)
-    out.push({ name: `Heading/${n}`, family: FONT_FAMILY, style: 'Bold', fontSize: `font-size/${n}`, lineHeight: `heading-line-height/${n}`, letterSpacing: `letter-spacing/${n}`, weight: 'font-weight/bold' })
+  for (const [group, lineHeight] of [['Text', 'line-height'], ['Heading', 'heading-line-height']])
+    for (const n of STEPS)
+      for (const [w, style] of Object.entries(WEIGHT_STYLES))
+        out.push({ name: `${group}/${n}/${style}`, family: FONT_FAMILY, style, fontSize: `font-size/${n}`, lineHeight: `${lineHeight}/${n}`, letterSpacing: `letter-spacing/${n}`, weight: `font-weight/${w}` })
   return out
 }
 
@@ -85,6 +83,14 @@ export async function generateTextStyles(api: TypographyApi) {
   let weightUnbound = false
   let styleCreated = 0
   let styleUpdated = 0
+  // Antes Heading solo tenía bold y se llamaba "Heading/N": se renombra (mismo estilo, las capas que lo usan no cambian).
+  for (const n of STEPS) {
+    const old = styles.get(`Heading/${n}`)
+    if (!old || styles.has(`Heading/${n}/Bold`)) continue
+    old.name = `Heading/${n}/Bold`
+    styles.delete(`Heading/${n}`)
+    styles.set(old.name, old)
+  }
   for (const d of defs) {
     let s = styles.get(d.name)
     if (s) styleUpdated++
