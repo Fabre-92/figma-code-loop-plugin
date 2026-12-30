@@ -1,6 +1,7 @@
 // Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
 // descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
+import { generateCardComponent } from './card-gen'
 import { generateCheckComponent } from './check-gen'
 import { generateSegmentedComponent } from './segmented-gen'
 import { generateSliderComponent } from './slider-gen'
@@ -26,6 +27,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'check') return generateCheckComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'slider') return generateSliderComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'segmented') return generateSegmentedComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'card') return generateCardComponent(api, descriptor, rolesCollection, roles)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)

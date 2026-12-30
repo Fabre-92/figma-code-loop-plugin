@@ -47,3 +47,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Slider:** `surface`/`soft` × 1–3 × valor 0/25/50/75/100 × `default`/`disabled` × neutral/primary (120 variantes), 240 px.
 
 **Segmented Control:** 1–3 × 2/3/4 opciones × la seleccionada (27 variantes), textos `Item 1…4` editables; solo neutral.
+
+**Checkbox Card y Radio Card:** 1–3 × `unchecked`/`checked` × `default`/`focus`/`disabled` × neutral/primary (36 variantes cada uno), 280 px, textos `Title` y `Description` editables.

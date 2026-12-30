@@ -17,8 +17,8 @@ export interface CheckDescriptor {
 }
 
 /** Trazos en una caja de 16×16 (se escalan al tamaño). `indeterminate` es el guion. */
-const MARKS: Record<string, string> = { checked: 'M 3.5 8.5 L 6.5 11.5 L 12.5 4.5', indeterminate: 'M 4 8 L 12 8' }
-const scale = (path: string, k: number) => path.replace(/[\d.]+/g, (n) => String(Math.round(Number(n) * k * 100) / 100))
+export const MARKS: Record<string, string> = { checked: 'M 3.5 8.5 L 6.5 11.5 L 12.5 4.5', indeterminate: 'M 4 8 L 12 8' }
+export const scale = (path: string, k: number) => path.replace(/[\d.]+/g, (n) => String(Math.round(Number(n) * k * 100) / 100))
 const isOff = (v: string) => v === 'unchecked' || v === 'off'
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 
