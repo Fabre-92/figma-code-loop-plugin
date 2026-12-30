@@ -8,9 +8,9 @@ export interface CheckDescriptor {
   name: string
   kind: 'check'
   /** `circle` (Radio): redondo y con punto central. */
-  shape?: 'circle'
+  shape?: 'circle' | 'switch' // `switch`: píldora con botón blanco, a la izquierda (off) o a la derecha (on)
   props: { variant: { values: string[] }; size: { values: string[] }; checked: { values: string[] }; state: { values: string[] }; color: { only?: string[] } }
-  sizes: Record<string, { px: number; radius?: string }>
+  sizes: Record<string, { px: number; width?: number; radius?: string }>
   variants: Record<string, { unchecked: Look; checked: Look }>
   focus: Look
   disabled: Look
@@ -19,6 +19,7 @@ export interface CheckDescriptor {
 /** Trazos en una caja de 16×16 (se escalan al tamaño). `indeterminate` es el guion. */
 const MARKS: Record<string, string> = { checked: 'M 3.5 8.5 L 6.5 11.5 L 12.5 4.5', indeterminate: 'M 4 8 L 12 8' }
 const scale = (path: string, k: number) => path.replace(/[\d.]+/g, (n) => String(Math.round(Number(n) * k * 100) / 100))
+const isOff = (v: string) => v === 'unchecked' || v === 'off'
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 
 export function expandChecks(d: CheckDescriptor, activeRoles: readonly string[]) {
@@ -32,7 +33,7 @@ export function expandChecks(d: CheckDescriptor, activeRoles: readonly string[])
       for (const checked of p.checked.values)
         for (const state of p.state.values)
           for (const role of roles) {
-            const base = d.variants[variant]?.[checked === 'unchecked' ? 'unchecked' : 'checked']
+            const base = d.variants[variant]?.[isOff(checked) ? 'unchecked' : 'checked']
             if (!base || !d.sizes[size]) throw new Error(`Descriptor de casilla: falta variants.${variant} o sizes.${size}`)
             const over = state === 'focus' ? d.focus : state === 'disabled' ? d.disabled : {}
             const look: Look = { ...base, ...over }
@@ -41,8 +42,10 @@ export function expandChecks(d: CheckDescriptor, activeRoles: readonly string[])
             const ref = (r?: string) => (r ? parseRef(r, role).name : null)
             plans.push({
               name: `Variant=${variant}, Size=${size}, Checked=${checked}, State=${state}, Color=${role}`,
-              px: d.sizes[size].px, radius: d.shape === 'circle' ? null : parseRef(d.sizes[size].radius!), fill: ref(look.fill), stroke: ref(look.stroke),
-              mark: checked !== 'unchecked' ? ref(look.mark) : null, path: d.shape === 'circle' ? null : (MARKS[checked] ?? null),
+              px: d.sizes[size].px, radius: d.shape ? null : parseRef(d.sizes[size].radius!), width: d.sizes[size].width ?? d.sizes[size].px,
+              thumb: d.shape === 'switch' ? (isOff(checked) ? ('left' as const) : ('right' as const)) : null,
+              fill: ref(look.fill), stroke: ref(look.stroke),
+              mark: !isOff(checked) ? ref(look.mark) : null, path: d.shape ? null : (MARKS[checked] ?? null),
               strokeWeight: look.strokeWeight ?? 1, outside: state === 'focus',
             })
           }
@@ -74,7 +77,7 @@ export async function generateCheckComponent(api: FigmaApi, descriptor: unknown,
   for (const p of plans) {
     const c = api.createComponent()
     c.name = p.name
-    c.resizeWithoutConstraints(p.px, p.px)
+    c.resizeWithoutConstraints(p.width, p.px)
     c.clipsContent = false
     if (p.radius) for (const corner of CORNERS) c.setBoundVariable(corner, radii.get(p.radius.name)!)
     else c.cornerRadius = p.px / 2
@@ -84,7 +87,18 @@ export async function generateCheckComponent(api: FigmaApi, descriptor: unknown,
       c.strokeWeight = p.strokeWeight
       c.strokeAlign = p.outside ? 'OUTSIDE' : 'INSIDE'
     }
-    if (p.mark && !p.path) {
+    if (p.thumb) {
+      const knob = api.createEllipse()
+      knob.name = 'Thumb'
+      c.appendChild(knob)
+      const size = p.px - 4
+      knob.resize(size, size)
+      knob.x = p.thumb === 'left' ? 2 : p.width - 2 - size
+      knob.y = 2
+      knob.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }] // blanco fijo, como en Radix
+      knob.effects = [{ type: 'DROP_SHADOW', color: { r: 0, g: 0, b: 0, a: 0.25 }, offset: { x: 0, y: 1 }, radius: 2, visible: true, blendMode: 'NORMAL' }]
+      knob.constraints = { horizontal: p.thumb === 'left' ? 'MIN' : 'MAX', vertical: 'CENTER' }
+    } else if (p.mark && !p.path) {
       const dot = api.createEllipse()
       dot.name = 'Mark'
       c.appendChild(dot)

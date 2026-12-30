@@ -39,3 +39,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Checkbox:** `surface`/`soft` × tamaños 1–3 × `unchecked`/`checked`/`indeterminate` × `default`/`focus`/`disabled` × neutral/primary (108 variantes); la marca es un vector ligado al color del rol.
 
 **Radio:** como Checkbox, redondo y con punto central (72 variantes).
+
+**Switch:** `surface`/`soft` × 1–3 × `off`/`on` × `default`/`focus`/`disabled` × neutral/primary (72 variantes); botón blanco fijo.
