@@ -1,6 +1,7 @@
 // Generador de component sets (enfoque B): construye el componente con la Plugin API a partir de un
 // descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
+import { generateBlockquoteComponent, generateProgressComponent, generateSkeletonComponent } from './block-gen'
 import { generateCardComponent } from './card-gen'
 import { generateCheckComponent } from './check-gen'
 import { generateChipComponent } from './chip-gen'
@@ -36,6 +37,9 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'separator') return generateSeparatorComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'avatar') return generateAvatarComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'spinner') return generateSpinnerComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'skeleton') return generateSkeletonComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'progress') return generateProgressComponent(api, descriptor, rolesCollection, roles)
+  if ((descriptor as { kind?: string } | null)?.kind === 'blockquote') return generateBlockquoteComponent(api, descriptor, rolesCollection, roles)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)

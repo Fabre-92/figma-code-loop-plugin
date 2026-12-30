@@ -57,3 +57,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Card** (`surface`/`ghost` × 1–3 = 6, 280 px, `Title` y `Description`) y **Separator** (`horizontal`/`vertical` × 1–3 × neutral/primary = 12).
 
 **Avatar** (`solid`/`soft` × 1–3 × neutral/primary = 12, iniciales editables) y **Spinner** (1–3 = 3, estático).
+
+**Skeleton** (`text`/`block`/`circle` × 1–3 = 9), **Progress** (`surface`/`soft` × 1–3 × 0/25/50/75/100 × neutral/primary = 60) y **Blockquote** (1–3 × neutral/primary = 6).

@@ -298,7 +298,8 @@ const COMPONENTS = [
   ['checkbox', 'Checkbox'], ['radio', 'Radio'], ['switch', 'Switch'],
   ['checkbox-card', 'Checkbox Card'], ['radio-card', 'Radio Card'], ['segmented-control', 'Segmented Control'],
   ['slider', 'Slider'], ['separator', 'Separator'], ['avatar', 'Avatar'],
-  ['spinner', 'Spinner'],
+  ['spinner', 'Spinner'], ['skeleton', 'Skeleton'], ['progress', 'Progress'],
+  ['blockquote', 'Blockquote'],
 ] as const
 let generating = false
 let hasRoles = false
