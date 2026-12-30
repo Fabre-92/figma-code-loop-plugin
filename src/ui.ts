@@ -210,6 +210,7 @@ $('diff').onclick = async () => {
   try {
     show($('diff-out'), 'Descargando el manifest y leyendo Figma…')
     pending = []
+    resetPr()
     $<HTMLButtonElement>('patch').disabled = true
     send({ type: 'diff-request', tokens: await fetchManifest() })
   } catch (e) {
@@ -219,23 +220,59 @@ $('diff').onclick = async () => {
 
 // ------------------------------------------------------------------ preparar el parche (servicio local)
 // El servicio (npm run server) pide el parche a Claude y lo verifica. Devuelve una propuesta: no escribe nada.
-const SERVICE = 'http://localhost:3000/patch'
+const SERVICE = 'http://localhost:3000'
 let pending: DiffChange[] = []
+let proposal: string | null = null // id de la propuesta que el servicio guarda
+function resetPr() {
+  proposal = null
+  $<HTMLButtonElement>('pr').disabled = true
+  $('pr-link').hidden = true
+  show($('pr-out'), '(prepara los cambios primero)')
+}
+$('pr').onclick = async () => {
+  const button = $<HTMLButtonElement>('pr')
+  button.disabled = true
+  $<HTMLButtonElement>('patch').disabled = true
+  show($('pr-out'), 'Creando el PR…')
+  try {
+    let res: Response
+    try {
+      res = await fetch(SERVICE + '/pr', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: proposal }) })
+    } catch {
+      throw new Error('No hay servicio en localhost:3000. Arráncalo en una terminal: npm run server')
+    }
+    const body = (await res.json()) as { error?: string; url?: string; existed?: boolean }
+    if (!res.ok || body.error || !body.url) throw new Error(body.error ?? 'El servicio respondió ' + res.status)
+    show($('pr-out'), `${body.existed ? 'Ya había un PR abierto con estos cambios' : '✓ PR creado. No está fusionado: revísalo en GitHub'}\n${body.url}`)
+    const link = $<HTMLAnchorElement>('pr-link')
+    link.href = body.url
+    link.hidden = false
+  } catch (e) {
+    show($('pr-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
+    button.disabled = proposal === null
+  } finally {
+    $<HTMLButtonElement>('patch').disabled = pending.length === 0
+  }
+}
 $('patch').onclick = async () => {
   const button = $<HTMLButtonElement>('patch')
   button.disabled = true
   show($('patch-out'), 'Preparando el parche…')
+  resetPr()
   try {
     let res: Response
     try {
-      res = await fetch(SERVICE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ changes: pending }) })
+      res = await fetch(SERVICE + '/patch', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ changes: pending }) })
     } catch {
       throw new Error('No hay servicio en localhost:3000. Arráncalo en una terminal: npm run server (o npm run server:mock)')
     }
-    const body = (await res.json()) as { error?: string; mode?: string; summary?: string; files?: { file: string; diff: string }[] }
+    const body = (await res.json()) as { id?: string; error?: string; mode?: string; summary?: string; files?: { file: string; diff: string }[] }
     if (!res.ok || body.error) throw new Error(body.error ?? 'El servicio respondió ' + res.status)
     const files = body.files!.map((f) => `── ${f.file}\n${f.diff}`)
     show($('patch-out'), [`✓ Parche verificado (${body.mode}). Todavía no se ha escrito nada.`, body.summary, ...files].join('\n\n'))
+    proposal = body.id ?? null
+    $<HTMLButtonElement>('pr').disabled = proposal === null
+    show($('pr-out'), '(revisa el parche y pulsa el botón para abrir el PR)')
   } catch (e) {
     show($('patch-out'), 'Error: ' + (e instanceof Error ? e.message : String(e)), true)
   } finally {
