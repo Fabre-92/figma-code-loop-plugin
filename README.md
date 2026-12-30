@@ -35,3 +35,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Text Field:** `surface`/`soft` × tamaños 1–3 × `default`/`filled`/`focus`/`disabled` × neutral/primary (48 variantes), ancho 240 px y propiedades de texto `Placeholder` y `Value`.
 
 **Text Area:** como Text Field pero multilínea, con alto fijo 48/64/80 px según el tamaño (48 variantes).
+
+**Checkbox:** `surface`/`soft` × tamaños 1–3 × `unchecked`/`checked`/`indeterminate` × `default`/`focus`/`disabled` × neutral/primary (108 variantes); la marca es un vector ligado al color del rol.
