@@ -43,3 +43,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Switch:** `surface`/`soft` × 1–3 × `off`/`on` × `default`/`focus`/`disabled` × neutral/primary (72 variantes); botón blanco fijo.
 
 **Select:** el campo cerrado, como Text Field con una flecha a la derecha (48 variantes). La lista desplegada irá con Dropdown Menu.
+
+**Slider:** `surface`/`soft` × 1–3 × valor 0/25/50/75/100 × `default`/`disabled` × neutral/primary (120 variantes), 240 px.
