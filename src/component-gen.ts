@@ -9,6 +9,7 @@ import { generateAvatarComponent, generateSpinnerComponent } from './display-gen
 import { generateSegmentedComponent } from './segmented-gen'
 import { generateSliderComponent } from './slider-gen'
 import { generateSeparatorComponent, generateSurfaceComponent } from './surface-gen'
+import { generateDataListComponent, generateTableComponent } from './table-gen'
 import { generateTextComponent } from './text-gen'
 import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
 
@@ -40,6 +41,8 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'skeleton') return generateSkeletonComponent(api, descriptor, rolesCollection)
   if ((descriptor as { kind?: string } | null)?.kind === 'progress') return generateProgressComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'blockquote') return generateBlockquoteComponent(api, descriptor, rolesCollection, roles)
+  if ((descriptor as { kind?: string } | null)?.kind === 'data-list') return generateDataListComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'table') return generateTableComponent(api, descriptor, rolesCollection)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)
