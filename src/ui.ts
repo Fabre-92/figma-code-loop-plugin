@@ -301,7 +301,9 @@ const COMPONENTS = [
   ['spinner', 'Spinner'], ['skeleton', 'Skeleton'], ['progress', 'Progress'],
   ['blockquote', 'Blockquote'], ['data-list', 'Data List'], ['table', 'Table'],
   ['tabs', 'Tabs'], ['tab-nav', 'Tab Nav'], ['dropdown-menu', 'Dropdown Menu'],
-  ['context-menu', 'Context Menu'],
+  ['context-menu', 'Context Menu'], ['dialog', 'Dialog'], ['alert-dialog', 'Alert Dialog'],
+  ['popover', 'Popover'], ['hover-card', 'Hover Card'], ['tooltip', 'Tooltip'],
+  ['select-content', 'Select Content'],
 ] as const
 let generating = false
 let hasRoles = false

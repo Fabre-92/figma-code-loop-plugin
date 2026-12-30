@@ -6,6 +6,7 @@ import { generateCardComponent } from './card-gen'
 import { generateCheckComponent } from './check-gen'
 import { generateChipComponent } from './chip-gen'
 import { generateAvatarComponent, generateSpinnerComponent } from './display-gen'
+import { generatePanelComponent, generateSelectContentComponent, generateTooltipComponent } from './float-gen'
 import { generateMenuComponent, generateTabsComponent } from './nav-gen'
 import { generateSegmentedComponent } from './segmented-gen'
 import { generateSliderComponent } from './slider-gen'
@@ -46,6 +47,9 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'table') return generateTableComponent(api, descriptor, rolesCollection)
   if ((descriptor as { kind?: string } | null)?.kind === 'tabs') return generateTabsComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'menu') return generateMenuComponent(api, descriptor, rolesCollection, roles)
+  if (['dialog', 'popover', 'hover-card'].includes((descriptor as { kind?: string } | null)?.kind ?? '')) return generatePanelComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'tooltip') return generateTooltipComponent(api, descriptor, rolesCollection)
+  if ((descriptor as { kind?: string } | null)?.kind === 'select-content') return generateSelectContentComponent(api, descriptor, rolesCollection, roles)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)

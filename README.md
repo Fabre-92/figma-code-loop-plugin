@@ -63,3 +63,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Data List** (`horizontal`/`vertical` × 1–3 = 6) y **Table** (`surface`/`ghost` × 1–3 = 6, 3 columnas y 3 filas), en neutro.
 
 **Tabs** y **Tab Nav** (1–2 × 2/3/4 pestañas × la elegida × neutral/primary = 36) y **Dropdown Menu** y **Context Menu** (`solid`/`soft` × 1–2 × neutral/primary = 8). Cada pareja se ve igual, como en Radix.
+
+**Dialog**, **Alert Dialog** (acción en `danger`), **Popover** y **Hover Card** (tamaños 1–3), **Tooltip** (4 lados) y **Select Content** (`solid`/`soft` × 1–2 × neutral/primary = 8). El fondo oscurecido de los diálogos pertenece a la pantalla, no al componente.

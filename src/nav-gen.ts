@@ -27,7 +27,7 @@ export interface MenuDescriptor {
 const CORNERS = ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius'] as const
 
 /** Todo o nada: comprueba variables, estilos y que no exista ya, ANTES de crear un solo nodo. */
-async function prepare(api: FigmaApi, name: string, family: string, rolesCollection: string, colorNames: string[], floats: { collection: string; name: string }[], textStyles: string[]) {
+export async function prepare(api: FigmaApi, name: string, family: string, rolesCollection: string, colorNames: string[], floats: { collection: string; name: string }[], textStyles: string[]) {
   const collections = await api.variables.getLocalVariableCollectionsAsync()
   const all = [...(await api.variables.getLocalVariablesAsync('FLOAT')), ...(await api.variables.getLocalVariablesAsync('COLOR'))]
   const index = new Map<string, Variable>()
@@ -40,13 +40,13 @@ async function prepare(api: FigmaApi, name: string, family: string, rolesCollect
   if (noStyle.length) throw new Error(`Faltan estilos de texto: ${noStyle.join(', ')}. Pulsa antes "Generar estilos de texto".`)
   const existing = api.currentPage.findOne((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
   if (existing) throw new Error(`Ya existe un componente "${name}" generado en esta página ("${existing.name}"). Bórralo para volver a generarlo.`)
-  for (const style of ['Regular', 'Medium']) await api.loadFontAsync({ family, style })
+  for (const style of ['Regular', 'Medium', 'Bold']) await api.loadFontAsync({ family, style })
 
   const paint = (n: string) => api.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', index.get(`${rolesCollection}/${n}`)!)
   const variable = (r: { collection: string; name: string }) => index.get(`${r.collection}/${r.name}`)!
   const text = async (parent: FrameNode | ComponentNode, characters: string, textStyle: string, color: string) => {
     const t = api.createText()
-    t.fontName = { family, style: textStyle.endsWith('Medium') ? 'Medium' : 'Regular' }
+    t.fontName = { family, style: textStyle.slice(textStyle.lastIndexOf('/') + 1) }
     t.characters = characters
     await t.setTextStyleIdAsync(styles.get(textStyle)!.id)
     t.fills = [paint(color)]
@@ -56,7 +56,7 @@ async function prepare(api: FigmaApi, name: string, family: string, rolesCollect
   return { paint, variable, text }
 }
 
-function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: number) {
+export function toSet(api: FigmaApi, name: string, components: ComponentNode[], cols: number) {
   const names = components.map((c) => c.name)
   const set = api.combineAsVariants(components, api.currentPage)
   set.name = name
