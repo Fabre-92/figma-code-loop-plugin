@@ -51,3 +51,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Checkbox Card y Radio Card:** 1–3 × `unchecked`/`checked` × `default`/`focus`/`disabled` × neutral/primary (36 variantes cada uno), 280 px, textos `Title` y `Description` editables.
 
 **Icon Button** (60 variantes, cuadrado, colores y estados de Button, icono ＋ de marcador) y **Callout** (`soft`/`surface`/`outline` × 1–3 × neutral/primary = 18, icono ⓘ y texto editable).
+
+**Code** (`solid`/`soft`/`outline`/`ghost` × 1–3 × neutral/primary = 24, Roboto Mono) y **Kbd** (`soft`/`surface` × 1–3 = 6, neutro).
