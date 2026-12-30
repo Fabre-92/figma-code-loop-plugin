@@ -3,19 +3,22 @@ import { COLOR_THEMES, importColorTokens, type ColorTheme } from './color-import
 import { CODELOOP_KEY, generateComponentSet } from './component-gen'
 import { computeDiff } from './diff'
 import { readFigmaState } from './figma-state'
+import { nextPosition } from './placement'
 import { importRoleTokens } from './roles-import'
 import { generateTextStyles, importTypography } from './typography-import'
 import { calcMasterScale, DEFAULT_ROLES, familiesOf, flattenColors, flattenTokens, RADIUS_FULL, SCALE_DEFAULTS, selectFamilies, validateRoles, type MasterScaleInput, type Role, type TokenTree } from './tokens'
 
 figma.showUI(__html__, { width: 460, height: 900 })
 
-/** Deja el componente recién creado a la derecha de lo que ya hay en la página, para que no se solapen. */
-function placeBeside(name: string) {
+/** Coloca el componente recién creado en la rejilla de 4 por fila (ver placement.ts). */
+function placeInGrid(name: string) {
   const set = figma.currentPage.children.find((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) === name)
   if (!set) return
-  const others = figma.currentPage.children.filter((n) => n !== set)
-  set.x = others.length ? Math.max(...others.map((n) => n.x + n.width)) + 100 : 0
-  set.y = others.length ? Math.min(...others.map((n) => n.y)) : 0
+  const rest = figma.currentPage.children.filter((n) => n !== set)
+  const generated = rest.filter((n) => n.type === 'COMPONENT_SET' && n.getPluginData(CODELOOP_KEY) !== '')
+  const { x, y } = nextPosition(generated, rest)
+  set.x = x
+  set.y = y
   figma.viewport.scrollAndZoomIntoView([set])
 }
 
@@ -155,7 +158,7 @@ figma.ui.onmessage = async (msg: UiMessage) => {
         if (typeof msg.rolesCollection !== 'string' || !Array.isArray(msg.roles) || !msg.roles.every((r) => typeof r === 'string'))
           throw new Error('Petición de generación no válida')
         const r = await generateComponentSet(figma, msg.descriptor, msg.rolesCollection, msg.roles)
-        placeBeside(r.name)
+        placeInGrid(r.name)
         figma.notify(`${r.name} generado: ${r.variants} variantes`)
         figma.ui.postMessage({ type: 'component-generated', ...r })
       } catch (e) {
