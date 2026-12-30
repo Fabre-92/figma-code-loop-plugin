@@ -29,7 +29,10 @@ export interface ComponentDescriptor {
     /** `only` limita los roles que se generan para este componente (se cruzan con los roles activos). */
     color: { values: '@roles'; default: string; only?: string[] }
   }
-  text: { characters: string; fontFamily: string; fontStyle: string }
+  /** `property` crea una propiedad TEXT editable; `byState` cambia texto y propiedad en algunos estados. */
+  text: { characters: string; fontFamily: string; fontStyle: string; property?: string; byState?: Record<string, { characters: string; property: string }> }
+  /** Ancho fijo en px (campos de formulario): el texto queda a la izquierda. Sin él, se ajusta al contenido. */
+  width?: number
   /** Grosor del borde en px (Radix usa 1, hacia dentro). */
   strokeWeight?: number
   sizes: Record<string, SizeSpec>
@@ -83,6 +86,9 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   if (sizeVals && x.props?.size?.default && !sizeVals.includes(x.props.size.default)) errs.push('props.size.default no está en values')
   if (!isNonEmptyStr(x.props?.color?.default)) errs.push('props.color.default es obligatorio')
   const t = x.text
+  if (x.width !== undefined && !isPosInt(x.width)) errs.push('width debe ser un entero > 0')
+  for (const [st, o] of Object.entries(t?.byState ?? {}))
+    if (!stateVals?.includes(st) || !isNonEmptyStr(o?.characters) || !isNonEmptyStr(o?.property)) errs.push(`text.byState["${st}"] necesita un estado existente, characters y property`)
   if (x.strokeWeight !== undefined && !isPosInt(x.strokeWeight)) errs.push('strokeWeight debe ser un entero > 0')
   if (!t || !isNonEmptyStr(t.characters) || !isNonEmptyStr(t.fontFamily) || !isNonEmptyStr(t.fontStyle)) errs.push('text necesita characters, fontFamily y fontStyle')
 

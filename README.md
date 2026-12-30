@@ -31,3 +31,5 @@ Estado: importa `tokens.json` del repo como Figma Variables (Radius, Scaling y C
 Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pull Request en el repo de código. Trabaja en un `git worktree` temporal desde `origin/main`, aplica el parche ya verificado, regenera `tokens/tokens.json`, sube una rama `figma/tokens-…` y usa la sesión de `gh` (no hay tokens en el plugin). Nunca fusiona ni toca `main`.
 
 **Text y Heading:** component sets de solo texto (`size 1–9 × weight × color`, 54 variantes) con su estilo de texto, el color ligado al rol (`neutral` → paso 12, `primary` → `a11`) y una propiedad `Text` editable.
+
+**Text Field:** `surface`/`soft` × tamaños 1–3 × `default`/`filled`/`focus`/`disabled` × neutral/primary (48 variantes), ancho 240 px y propiedades de texto `Placeholder` y `Value`.

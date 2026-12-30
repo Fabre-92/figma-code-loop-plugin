@@ -57,18 +57,19 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
 
   // 4) Una variante = un componente con auto layout, todo ligado a variables.
   const components: ComponentNode[] = []
+  const bound: { text: TextNode; property: string; characters: string }[] = []
   for (const p of plans) {
     const c = api.createComponent()
     c.name = p.name
     c.layoutMode = 'HORIZONTAL'
-    c.primaryAxisSizingMode = 'AUTO' // el ancho se ajusta al texto
+    c.primaryAxisSizingMode = d.width ? 'FIXED' : 'AUTO' // ancho fijo, o ajustado al texto
     c.counterAxisSizingMode = p.height ? 'FIXED' : 'AUTO' // altura ligada a una variable, o ajustada al contenido
-    c.primaryAxisAlignItems = 'CENTER'
+    c.primaryAxisAlignItems = d.width ? 'MIN' : 'CENTER'
     c.counterAxisAlignItems = 'CENTER'
 
     if (p.height) {
       const height = get(p.height)
-      c.resizeWithoutConstraints(1, height.value ?? 32)
+      c.resizeWithoutConstraints(d.width ?? 1, height.value ?? 32)
       c.setBoundVariable('height', height.variable)
     }
     c.setBoundVariable('paddingLeft', get(p.paddingX).variable)
@@ -89,10 +90,12 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
 
     const text = api.createText()
     text.fontName = font
-    text.characters = d.text.characters
+    const content = (p.state && d.text.byState?.[p.state]) || d.text
+    text.characters = content.characters
     await text.setTextStyleIdAsync(textStyles.get(p.textStyle)!.id) // tamaño, interlineado, espaciado y peso ligados a variables
     text.fills = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
     c.appendChild(text)
+    if (content.property) bound.push({ text, property: content.property, characters: content.characters })
     components.push(c)
   }
 
@@ -100,6 +103,12 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   const set = api.combineAsVariants(components, api.currentPage)
   set.name = d.name
   set.setPluginData(CODELOOP_KEY, d.name)
+  const keys = new Map<string, string>()
+  for (const b of bound) {
+    let key = keys.get(b.property)
+    if (!key) keys.set(b.property, (key = set.addComponentProperty(b.property, 'TEXT', b.characters)))
+    b.text.componentPropertyReferences = { characters: key }
+  }
 
   // 6) Cuadrícula: una columna por rol, una fila por variante × tamaño.
   const cols = roles.length * (d.props.state?.values.length ?? 1) // estados y roles en columnas; variante × tamaño en filas
