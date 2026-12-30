@@ -37,6 +37,8 @@ export interface ComponentDescriptor {
   width?: number
   /** Varias líneas: el texto arriba, ocupando el ancho y con salto de línea. */
   multiline?: boolean
+  /** Icono a la derecha, con el color del texto (Select). */
+  icon?: 'chevron-down'
   /** Grosor del borde en px (Radix usa 1, hacia dentro). */
   strokeWeight?: number
   sizes: Record<string, SizeSpec>

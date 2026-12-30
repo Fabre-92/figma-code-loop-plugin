@@ -67,7 +67,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
     c.primaryAxisSizingMode = d.width ? 'FIXED' : 'AUTO' // ancho fijo, o ajustado al texto
     const heightPx = d.sizes[p.size].heightPx
     c.counterAxisSizingMode = p.height || heightPx ? 'FIXED' : 'AUTO' // altura ligada a una variable, fija, o ajustada al contenido
-    c.primaryAxisAlignItems = d.width ? 'MIN' : 'CENTER'
+    c.primaryAxisAlignItems = d.icon ? 'SPACE_BETWEEN' : d.width ? 'MIN' : 'CENTER'
     c.counterAxisAlignItems = d.multiline ? 'MIN' : 'CENTER'
 
     if (p.height) {
@@ -103,6 +103,17 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
       text.textAutoResize = 'HEIGHT'
     }
     if (content.property) bound.push({ text, property: content.property, characters: content.characters })
+    if (d.icon) {
+      const v = api.createVector()
+      v.name = 'Chevron'
+      c.appendChild(v)
+      v.vectorPaths = [{ windingRule: 'NONE', data: 'M 0 0 L 4 4 L 8 0' }]
+      v.fills = []
+      v.strokes = [api.variables.setBoundVariableForPaint(PLACEHOLDER_PAINT, 'color', get(p.text).variable)]
+      v.strokeWeight = 1.5
+      v.strokeCap = 'ROUND'
+      v.strokeJoin = 'ROUND'
+    }
     components.push(c)
   }
 

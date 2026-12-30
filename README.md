@@ -41,3 +41,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Radio:** como Checkbox, redondo y con punto central (72 variantes).
 
 **Switch:** `surface`/`soft` × 1–3 × `off`/`on` × `default`/`focus`/`disabled` × neutral/primary (72 variantes); botón blanco fijo.
+
+**Select:** el campo cerrado, como Text Field con una flecha a la derecha (48 variantes). La lista desplegada irá con Dropdown Menu.
