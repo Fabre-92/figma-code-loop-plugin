@@ -2,6 +2,7 @@
 // descriptor + las variables que ya existen en el documento, y LIGA cada propiedad visual a su variable.
 // Recibe la API por parámetro (como color-import.ts) para poder probarse en Node con una Figma simulada.
 import { generateCheckComponent } from './check-gen'
+import { generateSegmentedComponent } from './segmented-gen'
 import { generateSliderComponent } from './slider-gen'
 import { generateTextComponent } from './text-gen'
 import { expandVariants, requiredRefs, rolesFor, ROLES_LOGICAL, validateDescriptor, type VarRef } from './descriptor'
@@ -24,6 +25,7 @@ export async function generateComponentSet(api: FigmaApi, descriptor: unknown, r
   if ((descriptor as { kind?: string } | null)?.kind === 'text') return generateTextComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'check') return generateCheckComponent(api, descriptor, rolesCollection, roles)
   if ((descriptor as { kind?: string } | null)?.kind === 'slider') return generateSliderComponent(api, descriptor, rolesCollection, roles)
+  if ((descriptor as { kind?: string } | null)?.kind === 'segmented') return generateSegmentedComponent(api, descriptor, rolesCollection)
   validateDescriptor(descriptor)
   const d = descriptor
   const plans = expandVariants(d, roles)

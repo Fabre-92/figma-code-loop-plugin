@@ -45,3 +45,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Select:** el campo cerrado, como Text Field con una flecha a la derecha (48 variantes). La lista desplegada irá con Dropdown Menu.
 
 **Slider:** `surface`/`soft` × 1–3 × valor 0/25/50/75/100 × `default`/`disabled` × neutral/primary (120 variantes), 240 px.
+
+**Segmented Control:** 1–3 × 2/3/4 opciones × la seleccionada (27 variantes), textos `Item 1…4` editables; solo neutral.
