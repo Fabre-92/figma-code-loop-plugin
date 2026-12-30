@@ -38,7 +38,9 @@ export interface ComponentDescriptor {
   /** Varias líneas: el texto arriba, ocupando el ancho y con salto de línea. */
   multiline?: boolean
   /** Icono a la derecha, con el color del texto (Select). */
-  icon?: 'chevron-down'
+  icon?: 'chevron-down' | 'plus' | 'info' // `info` va delante del texto
+  /** Cuadrado y sin texto (Icon Button): lado = height. No necesita text, paddingX, gap ni textStyle. */
+  iconOnly?: boolean
   /** Grosor del borde en px (Radix usa 1, hacia dentro). */
   strokeWeight?: number
   sizes: Record<string, SizeSpec>
@@ -96,7 +98,8 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   for (const [st, o] of Object.entries(t?.byState ?? {}))
     if (!stateVals?.includes(st) || !isNonEmptyStr(o?.characters) || !isNonEmptyStr(o?.property)) errs.push(`text.byState["${st}"] necesita un estado existente, characters y property`)
   if (x.strokeWeight !== undefined && !isPosInt(x.strokeWeight)) errs.push('strokeWeight debe ser un entero > 0')
-  if (!t || !isNonEmptyStr(t.characters) || !isNonEmptyStr(t.fontFamily) || !isNonEmptyStr(t.fontStyle)) errs.push('text necesita characters, fontFamily y fontStyle')
+  if (x.iconOnly && !x.icon) errs.push('iconOnly necesita "icon"')
+  if (!x.iconOnly && (!t || !isNonEmptyStr(t.characters) || !isNonEmptyStr(t.fontFamily) || !isNonEmptyStr(t.fontStyle))) errs.push('text necesita characters, fontFamily y fontStyle')
 
   const checkRef = (where: string, ref: unknown, allowColor: boolean) => {
     if (!isNonEmptyStr(ref)) return errs.push(`${where}: falta la referencia`)
@@ -105,10 +108,10 @@ export function validateDescriptor(d: unknown): asserts d is ComponentDescriptor
   for (const s of sizeVals ?? []) {
     const sp = x.sizes?.[s]
     if (!sp) { errs.push(`sizes["${s}"] no existe`); continue }
-    for (const k of ['paddingX', 'gap', 'radius'] as const) checkRef(`sizes["${s}"].${k}`, sp[k], false)
+    for (const k of x.iconOnly ? (['height', 'radius'] as const) : (['paddingX', 'gap', 'radius'] as const)) checkRef(`sizes["${s}"].${k}`, sp[k], false)
     for (const k of ['height', 'paddingY'] as const) if (sp[k] !== undefined) checkRef(`sizes["${s}"].${k}`, sp[k], false) // opcionales
     if (sp.heightPx !== undefined && !isPosInt(sp.heightPx)) errs.push(`sizes["${s}"].heightPx debe ser un entero > 0`)
-    if (!isNonEmptyStr(sp.textStyle)) errs.push(`sizes["${s}"].textStyle es obligatorio (nombre del estilo de texto, p. ej. "Text/2/Medium")`)
+    if (!x.iconOnly && !isNonEmptyStr(sp.textStyle)) errs.push(`sizes["${s}"].textStyle es obligatorio (nombre del estilo de texto, p. ej. "Text/2/Medium")`)
   }
   for (const v of variantVals ?? []) {
     const vp = x.variants?.[v]
@@ -165,11 +168,11 @@ export function expandVariants(d: ComponentDescriptor, allRoles: readonly string
           out.push({
             name: `Variant=${variant}, Size=${size}, ` + (state ? `State=${state}, ` : '') + `Color=${color}`,
             variant, size, color, state,
-            height: s.height ? parseRef(s.height) : null, paddingX: parseRef(s.paddingX), paddingY: s.paddingY ? parseRef(s.paddingY) : null,
-            gap: parseRef(s.gap), radius: parseRef(s.radius),
+            height: s.height ? parseRef(s.height) : null, paddingX: parseRef(d.iconOnly ? s.height! : s.paddingX), paddingY: s.paddingY ? parseRef(s.paddingY) : null,
+            gap: parseRef(d.iconOnly ? s.height! : s.gap), radius: parseRef(s.radius),
             fill: fill ? parseRef(fill, color) : null, stroke: stroke ? parseRef(stroke, color) : null, text: parseRef(o.text ?? v.text, color),
             strokeWeight: o.strokeWeight ?? d.strokeWeight ?? 1, strokeAlign: o.strokeAlign ?? 'INSIDE',
-            textStyle: s.textStyle,
+            textStyle: d.iconOnly ? '' : s.textStyle,
           })
         }
   return out

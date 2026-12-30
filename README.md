@@ -49,3 +49,5 @@ Fase 3, paso 3: el botón **Crear PR en GitHub** pide al servicio que abra un Pu
 **Segmented Control:** 1–3 × 2/3/4 opciones × la seleccionada (27 variantes), textos `Item 1…4` editables; solo neutral.
 
 **Checkbox Card y Radio Card:** 1–3 × `unchecked`/`checked` × `default`/`focus`/`disabled` × neutral/primary (36 variantes cada uno), 280 px, textos `Title` y `Description` editables.
+
+**Icon Button** (60 variantes, cuadrado, colores y estados de Button, icono ＋ de marcador) y **Callout** (`soft`/`surface`/`outline` × 1–3 × neutral/primary = 18, icono ⓘ y texto editable).
